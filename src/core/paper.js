@@ -15,12 +15,23 @@ const HEAD = /* glsl */`
     if (uId > .5) m = max(m, step(length((uv - uPv) * uWH), uCap) * step(id, .5));
     return m * inb;
   }
+  float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+    return mix(mix(h21(i), h21(i + vec2(1,0)), f.x), mix(h21(i + vec2(0,1)), h21(i + vec2(1,1)), f.x), f.y); }
+  // morphological erosion/opening on the cut-out alpha: anything thinner than ~3 texels (electric crackle, stray
+  // hair, compression fringe) is not part of the paper, so it gets neither ink nor a border
+  float er(sampler2D map, vec2 uv, vec2 t){ return min(min(texture2D(map, uv + vec2(t.x, 0.)).a, texture2D(map, uv - vec2(t.x, 0.)).a), min(texture2D(map, uv + vec2(0., t.y)).a, texture2D(map, uv - vec2(0., t.y)).a)); }
+  float opn(sampler2D map, vec2 uv, vec2 t){ return max(er(map, uv, t), max(max(er(map, uv + vec2(t.x, 0.), t), er(map, uv - vec2(t.x, 0.), t)), max(er(map, uv + vec2(0., t.y), t), er(map, uv - vec2(0., t.y), t)))); }
+  // the paper margin follows the silhouette only (never the internal cut lines between pieces), with a wobble like a
+  // hand-held scissor cut
   float paperA(sampler2D map, vec2 uv, out float img){
-    float a = texture2D(map, uv).a * mine(uv); img = a;
-    if (uPaper < .5) return a;
-    float d = a;
-    for (int i = 0; i < 12; i++){ float an = float(i) * .5236; vec2 o = vec2(cos(an), sin(an)) * uO; d = max(d, texture2D(map, uv + o).a * mine(uv + o)); }
-    return d;
+    vec2 tx = uO / 6. * 1.6;
+    float a = texture2D(map, uv).a * smoothstep(.3, .6, opn(map, uv, tx)); img = a * mine(uv);
+    if (uPaper < .5) return img;
+    float wob = .7 + .6 * vn(uv * uWH * 7.) + .15 * vn(uv * uWH * 31.);
+    vec2 tb = tx * 1.6; float d = step(.6, er(map, uv, tb));
+    for (int i = 0; i < 12; i++){ float an = float(i) * .5236; vec2 o = vec2(cos(an), sin(an)) * uO * wob; d = max(d, step(.6, er(map, uv + o, tb))); }
+    return max(img, d * mine(uv));
   }
   float fib(vec2 uv){ vec2 p = floor(uv * uWH * 260.); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 `;
@@ -35,8 +46,20 @@ function paperMaterial(map, U, back) {
         float img; float pa = paperA(map, vMapUv, img);
         vec4 tc = texture2D(map, vMapUv);
         float fb = fib(vMapUv);
-        vec3 paper = vec3(.74, .72, .66) * (.93 + .07 * fb);
-        vec3 pcol = mix(paper, tc.rgb * uTint, smoothstep(.4, .7, img));
+        float grain = vn(vMapUv * uWH * 90.);
+        vec3 paper = vec3(.86, .83, .75) * (.9 + .06 * fb + .06 * grain);          // newsprint stock
+        // printed photo: faded, slightly desaturated ink with a 45deg halftone screen in the mids and shadows
+        vec3 ink = tc.rgb * uTint;
+        float il = dot(ink, vec3(.299, .587, .114));
+        ink = mix(vec3(il), ink, .78) * vec3(1.02, 1., .93);
+        ink = mix(ink, paper * il * 1.15, .12);                                       // ink sits in the paper
+        vec2 hp = mat2(.7071, -.7071, .7071, .7071) * (vMapUv * uWH * 95.);
+        float hd = length(fract(hp) - .5), hr = sqrt(clamp(1. - il * 1.15, 0., 1.)) * .62;
+        float aa = max(fwidth(hd) * 1.2, .02);
+        float dot = 1. - smoothstep(hr - aa, hr + aa, hd);
+        vec3 printed = mix(ink * 1.12, ink * .62, dot * .55);
+        printed *= .94 + .06 * fb;
+        vec3 pcol = mix(paper, printed, smoothstep(.4, .7, img));
         vec3 board = vec3(.21, .14, .08) * (.85 + .15 * fb);
         if (!gl_FrontFacing || uBack > .5) pcol = board;
         diffuseColor.rgb *= pcol;

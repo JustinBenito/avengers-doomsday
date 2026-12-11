@@ -215,7 +215,7 @@ export class Battlefield {
     s.background = new THREE.Color(0x000000);
     s.fog = new THREE.FogExp2(0x000000, 0.03);
     this.camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.05, 3000);
-    this.look = { bloom: 0.62, radius: 0.6, threshold: 0.66, vig: 1.3, grain: 0.06, ca: 0.0065, sat: 0.95, tint: [0.97, 1.02, 0.98], lift: [0, 0.002, 0.001], exposure: 1.05 };
+    this.look = { bloom: 0.62, radius: 0.6, threshold: 0.66, vig: 1.3, grain: 0.06, ca: 0.003, sat: 0.95, tint: [0.97, 1.02, 0.98], lift: [0, 0.002, 0.001], exposure: 1.05 };
     this.uTime = { value: 0 };
     this.heroes = []; this.sentinels = []; this.blasts = [];
     this.flash = 0; this.shake = 0;
