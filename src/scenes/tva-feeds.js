@@ -103,7 +103,7 @@ export class Feeds {
   }
   make(kind, w, h) { const c = canvasTex(w * SS, h * SS); c.tex.anisotropy = 4; return { kind, ...c, w, h }; }
   fakeLine(i) {
-    const words = ['NEXUS', 'BRANCH', 'VARIANT', 'PRUNE', 'TEMPORAL', 'LOOM', 'FLUX', 'SECTOR', 'MINUTEMEN', 'RESET', 'CHARGE', 'DEVIATION'];
+    const words = ['NEXUS', 'BRANCH', 'VARIANT', 'PRUNE', 'TEMPORAL', 'LOOM', 'FLUX', 'SECTOR', 'MINUTEMEN', 'RESET', 'CHARGE', 'DEVIATION', 'L1130', 'KANG?', 'DOOM'];
     const r = rng(i * 77 + 3);
     return `${words[(r() * words.length) | 0].padEnd(10)}${String((r() * 9999) | 0).padStart(4, '0')}  ${(r() * 100).toFixed(2).padStart(6)}%  ${r() > 0.82 ? '!!' : 'OK'}`;
   }

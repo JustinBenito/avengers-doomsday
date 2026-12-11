@@ -13,7 +13,9 @@ const LINES = {
     'Those monitors on the desk keep an eye on the whole multiverse for us. Click one and have a little look-see.',
     'Now don\'t you worry, sugar. Everything here at the TVA is perfectly under con—',
   ],
-  mm: ['Careful with the equipment, hon!', 'Every screen in here watches a timeline. Pretty, huh?', 'For all time. Always!'],
+  mm: ['Careful with the equipment, hon!', 'Every screen in here watches a timeline. Pretty, huh?', 'For all time. Always!',
+    'Ooh, a variant with good taste! That desk set is original 1970s, y\'know.', 'Psst… if you see a fella with horns, you didn\'t hear it from me.',
+    'I\'ve been here since the very beginnin\' of time. Well, almost.'],
 };
 const VOICES = {
   mm: { pitch: 1.55, rate: 1.06, prefer: ['Samantha', 'Karen', 'Victoria', 'Google US English'] },
@@ -391,7 +393,7 @@ export class TVAScene {
     this.look = { ...this.look, tint: [1.15, 0.85, 0.8], sat: 1.15 };
     this.screens.forEach((sc) => setTimeout(() => { sc.mat.uniforms.uGlitch.value = 1; sc.mat.uniforms.map.value = sc.isBig ? this.feeds.alarmBig.tex : this.feeds.alarm.tex; setTimeout(() => (sc.mat.uniforms.uGlitch.value = 0.15), 260); }, sc.delay * 900));
     setTimeout(() => { this.termMat.uniforms.map.value = this.feeds.alarm.tex; }, 400);
-    this.shake = 1.0;
+    this.shake = 1.0; this.mm.sad = true; this.mm.wave = 0;
     this.say('mm', 'Whoa! Somethin\'s hit us! We\'re closin\' the TVA, everybody out!');
     await wait(3000);
     // close doors

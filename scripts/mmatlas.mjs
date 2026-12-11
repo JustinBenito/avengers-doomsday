@@ -1,6 +1,6 @@
 // key the cel frames off magenta and pack a 3x2 atlas: public/art/web/mm_cel.webp
 import sharp from 'sharp';
-const N = ['mmc_base', 'mmc_talk1', 'mmc_talk2', 'mmc_blink', 'mmc_wave1', 'mmc_wave2'];
+const N = ['mmc_base', 'mmc_talk1', 'mmc_talk2', 'mmc_blink', 'mmc_wave1', 'mmc_wave2', 'mmc_sad1', 'mmc_sad2'];
 const W = 600, H = 800;
 const frames = await Promise.all(N.map(async (n) => {
   const { data, info } = await sharp(`public/art/${n}.png`).resize(W, H, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -15,7 +15,7 @@ const frames = await Promise.all(N.map(async (n) => {
   }
   return sharp(out, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer();
 }));
-await sharp({ create: { width: W * 3, height: H * 2, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-  .composite(frames.map((b, i) => ({ input: b, left: (i % 3) * W, top: Math.floor(i / 3) * H })))
+await sharp({ create: { width: W * 4, height: H * 2, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+  .composite(frames.map((b, i) => ({ input: b, left: (i % 4) * W, top: Math.floor(i / 4) * H })))
   .webp({ quality: 92, alphaQuality: 100 }).toFile('public/art/web/mm_cel.webp');
 console.log('ok');

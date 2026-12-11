@@ -4,7 +4,7 @@ import { tex } from '../core/card.js';
 // Miss Minutes, as she is in the show: hand-drawn 1960s cel animation, projected as a hologram from a desk puck.
 // Six drawn frames (idle, two mouth shapes, blink, two wave poses) played "on twos" like real cel animation.
 const holoUniforms = { uTime: { value: 0 }, uFade: { value: 1 }, uGlitch: { value: 0 } };
-const FR = { idle: 0, talkA: 1, talkB: 2, blink: 3, waveA: 4, waveB: 5 };
+const FR = { idle: 0, talkA: 1, talkB: 2, blink: 3, waveA: 4, waveB: 5, sadTalk: 6, sad: 7 };
 
 export class MissMinutes {
   constructor() {
@@ -19,7 +19,7 @@ export class MissMinutes {
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: `uniform sampler2D uMap; uniform float uFrame, uTime, uFade, uGlitch, uFlick; varying vec2 vUv;
         float h(float x){ return fract(sin(x*91.7)*43758.5); }
-        vec4 cel(vec2 uv){ uv = clamp(uv, .002, .998); vec2 cell = vec2(mod(uFrame, 3.), 1. - floor(uFrame / 3.)); return texture2D(uMap, (cell + uv) / vec2(3., 2.)); }
+        vec4 cel(vec2 uv){ uv = clamp(uv, .002, .998); vec2 cell = vec2(mod(uFrame, 4.), 1. - floor(uFrame / 4.)); return texture2D(uMap, (cell + uv) / vec2(4., 2.)); }
         void main(){
           vec2 uv = vUv;
           // projector tearing when glitching
@@ -54,7 +54,7 @@ export class MissMinutes {
     cone.position.y = 0.43; g.add(cone);
     this.light = new THREE.PointLight(0xff8030, 1.4, 2.5, 1.5); this.light.position.set(0, 0.4, 0.2); g.add(this.light);
 
-    this.talking = false; this.wave = 0; this.fade = 1;
+    this.talking = false; this.wave = 0; this.fade = 1; this.sad = false;
     this.hit = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.2), new THREE.MeshBasicMaterial({ visible: false }));
     this.hit.position.y = 0.4; g.add(this.hit);
   }
@@ -67,7 +67,8 @@ export class MissMinutes {
     if (this.celT >= 1 / 12) {
       this.celT = 0;
       let f = FR.idle;
-      if (this.wave > 0) f = Math.floor(t * 6) % 2 ? FR.waveA : FR.waveB;
+      if (this.sad) f = this.talking && Math.random() < 0.6 ? FR.sadTalk : FR.sad;   // something hit the TVA: she's frightened
+      else if (this.wave > 0) f = Math.floor(t * 6) % 2 ? FR.waveA : FR.waveB;
       else if (this.talking) { const r = Math.random(); f = r < 0.42 ? FR.talkA : r < 0.78 ? FR.talkB : FR.idle; }
       else if (t > this.nextBlink) { f = FR.blink; if (t > this.nextBlink + 0.14) this.nextBlink = t + 2.2 + Math.random() * 2.8; }
       this.celMat.uniforms.uFrame.value = f;

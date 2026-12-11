@@ -5,13 +5,14 @@ import { clamp, damp, tween, updateTweens, easeIn, easeOut } from './core/util.j
 import { LoaderScene } from './scenes/loader.js';
 import * as UI from './ui.js';
 import { initRoad } from './road.js';
+import { initEggs } from './eggs.js';
 
 const params = new URLSearchParams(location.search);
 const narrow = matchMedia('(max-width: 860px)').matches;
 const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 
 if ((narrow || touchOnly) && !params.has('force')) UI.mobileGate();
-else { initRoad(); boot(); }
+else { initRoad(); initEggs(); boot(); }
 
 async function boot() {
   history.scrollRestoration = 'manual';

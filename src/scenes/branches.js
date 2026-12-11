@@ -8,7 +8,6 @@ export const FILMS = [
   { id: 'age-of-ultron', branch: 0, title: 'AGE OF ULTRON', year: '2015' },
   { id: 'infinity-war', branch: 1, title: 'INFINITY WAR', year: '2018' },
   { id: 'endgame', branch: 1, title: 'ENDGAME', year: '2019' },
-  { id: 'loki', branch: 2, title: 'THE GOD OF STORIES', year: '2023' },
   { id: 'first-steps', branch: 2, title: 'FIRST STEPS', year: '2025' },
 ];
 
@@ -21,7 +20,7 @@ const BRANCHES = [
   { zc: -230, ang: 0.6, side: 1 },
 ];
 const WIN = 17; // half length of each film window along z
-const filmZ = (f) => BRANCHES[f.branch].zc + (FILMS.filter((g) => g.branch === f.branch).indexOf(f) === 0 ? 19 : -19);
+const filmZ = (f) => { const sib = FILMS.filter((g) => g.branch === f.branch); return BRANCHES[f.branch].zc + (sib.length < 2 ? 0 : sib.indexOf(f) === 0 ? 19 : -19); };
 
 function center(i, z, out = new THREE.Vector3()) {
   const b = BRANCHES[i];
@@ -44,7 +43,7 @@ vec3 film(vec2 suv, float wz, vec3 nrm, out float win){
   uv += nrm.xy*.012;
   uv = clamp(uv*.94 + .03, 0., 1.);
   float near = smoothstep(70., 8., abs(wz - cameraPosition.z));
-  win = max(uWA, uWB) * uVidOn * near;
+  win = max(uWA, uWB) * uVidOn * near * .35;   // just a reflection on the fibres: the picture itself plays centre frame
   return uWA > uWB ? texture2D(uVidA, uv).rgb : texture2D(uVidB, uv).rgb;
 }`;
 
@@ -156,6 +155,7 @@ export class Branches {
     this.buildMotes();
     this.buildTree();
     this.buildNexus();
+    this.buildScreen();
     this.lookAt = new THREE.Vector3(0, 0, -20);
     this.active = null;
   }
@@ -317,15 +317,17 @@ export class Branches {
     // Yggdrasil: where every branch converges, the timelines braid into the World Tree
     const tx = new THREE.TextureLoader().load('/art/web/yggdrasil.jpg'); tx.colorSpace = THREE.SRGBColorSpace;
     this.treeMat = new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: tx }, uA: { value: 0 }, uTime: this.uTime }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+      uniforms: { uMap: { value: tx }, uA: { value: 0 }, uGhost: { value: 0 }, uTime: this.uTime }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `uniform sampler2D uMap; uniform float uA, uTime; varying vec2 vUv; ${GLSL_NOISE}
+      fragmentShader: `uniform sampler2D uMap; uniform float uA, uGhost, uTime; varying vec2 vUv; ${GLSL_NOISE}
         void main(){ vec3 c = texture2D(uMap, vUv).rgb;
           vec2 cq = (vUv - vec2(.5, .45)) * vec2(1.6, 1.); float e = smoothstep(.95, .35, length(cq)) * smoothstep(0., .08, vUv.y) * smoothstep(1., .78, vUv.y) * smoothstep(0., .1, vUv.x) * smoothstep(1., .9, vUv.x);
           // the tree lights up from the trunk to the canopy as it is revealed, and its light breathes
           float grow = smoothstep(uA*1.25 - .25, uA*1.25, 1. - vUv.y + .02*vnoise(vUv*40.)) ;
           float br = .85 + .15*sin(uTime*1.3 + vUv.y*6.);
-          gl_FragColor = vec4(c * e * (1. - grow) * br * 1.25, 1.); }`,
+          // long before the reveal it hangs in the far dark as a faint ghost, so the journey has somewhere to go
+          float ghost = uGhost * (.75 + .25*sin(uTime*.7 + vUv.x*5.)) * smoothstep(.0, .5, dot(c, vec3(.33)));
+          gl_FragColor = vec4(c * e * max(1. - grow, ghost) * br * 1.25, 1.); }`,
     });
     // sits far beyond the convergence, trunk rooted at the nexus; the camera tilts up to take it in whole
     this.tree = new THREE.Mesh(new THREE.PlaneGeometry(290, 163), this.treeMat);
@@ -339,6 +341,41 @@ export class Branches {
     this.nexus = new THREE.Sprite(this.nexusMat);
     this.nexus.position.copy(camPath(ZEND - 6));
     this.scene.add(this.nexus);
+  }
+
+  buildScreen() {
+    // the branch's film, woven out of the same threads, held dead centre in frame while the camera skims the branch
+    this.scrMat = new THREE.ShaderMaterial({
+      uniforms: { uVid: { value: this.black }, uA: { value: 0 }, uTime: this.uTime, uRes: this.uRes, uEnd: this.uEnd },
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+      fragmentShader: `uniform sampler2D uVid; uniform float uA, uTime; uniform vec2 uRes; varying vec2 vUv; ${GLSL_NOISE}
+        float hh(float n){ return fract(sin(n*127.1)*43758.5453); }
+        void main(){
+          float asp = uRes.x / uRes.y;
+          vec2 p = (vUv - .5) * vec2(asp, 1.);
+          float W = min(.62 * asp, 1.02) * .5, H = W * 9. / 16.;
+          vec2 q = p / vec2(W, H);                                   // -1..1 inside the frame
+          vec2 uv = q * .5 + .5;
+          // edges fray into loose threads instead of a hard rectangle
+          float fray = .07 * (vnoise(vec2(uv.y * 30., uTime * .4)) - .5) + .05 * (vnoise(vec2(uv.x * 26., uTime * .3 + 9.)) - .5);
+          vec2 e = 1. - abs(q) + fray;
+          float m = smoothstep(0., .16, e.x) * smoothstep(0., .2, e.y);
+          if (m <= 0.) discard;
+          // horizontal fibres the picture is carried on, drifting like the Loom's threads
+          float s = uv.y * 150. + sin(uv.x * 5. + uTime * .5) * 1.4 + vnoise(vec2(uv.x * 3., uv.y * 40.)) * 2.;
+          float id = floor(s), f = fract(s);
+          float strand = smoothstep(.5, .12, abs(f - .5)) * (.55 + .45 * hh(id));
+          float pulse = pow(fract(uv.x * .6 - uTime * (.15 + hh(id + 3.) * .3) + hh(id) * 5.), 22.) * 1.5;
+          vec3 v = texture2D(uVid, clamp(uv, 0., 1.)).rgb;
+          vec3 col = v * (.4 + .85 * strand) + vec3(.4, 1., .65) * pulse * strand * .25;
+          col = mix(col, col * vec3(.7, 1.1, .85), (1. - m) * .8);   // frayed edge goes Loom-green
+          gl_FragColor = vec4(col * m * uA, 1.);
+        }`,
+    });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.scrMat);
+    q.frustumCulled = false; q.renderOrder = 20;
+    this.scene.add(q);
   }
 
   resize(a) {
@@ -392,11 +429,15 @@ export class Branches {
     cam.rotation.z += Math.sin(z * 0.018) * 0.05;
 
     this.treeMat.uniforms.uA.value = tr * (1 - sstep(0.93, 1, lp) * 0.6);
+    this.treeMat.uniforms.uGhost.value = 0.3 * this.uPump.value * (1 - bw * 0.6);
     this.tree.lookAt(cam.position);
     const end = sstep(0.86, 1, lp);
     this.uEnd.value = end;
     this.nexus.scale.setScalar(0.01 + end * 34 + Math.sin(t * 8) * 1.2 * end);
     this.nexusMat.color.setRGB(0.3 + end * 0.7, 0.8 + end * 0.2, 0.5 + end * 0.5);
+    { const w = best ? sstep(0.15, 0.6, bw) : 0;
+      if (best && w > 0.02) this.scrMat.uniforms.uVid.value = best.t;
+      this.scrMat.uniforms.uA.value = damp(this.scrMat.uniforms.uA.value, w * 0.95, 4, dt); }
     this.active = best && bw > 0.4 ? { branch: best.f.branch, film: best.f } : null;
     return this.active;
   }
