@@ -14,8 +14,14 @@ const LINES = {
     'Now don\'t you worry, sugar. Everything here at the TVA is perfectly under con—',
   ],
   mm: ['Careful with the equipment, hon!', 'Every screen in here watches a timeline. Pretty, huh?', 'For all time. Always!',
-    'Ooh, a variant with good taste! That desk set is original 1970s, y\'know.', 'Psst… if you see a fella with horns, you didn\'t hear it from me.',
-    'I\'ve been here since the very beginnin\' of time. Well, almost.'],
+],
+};
+// Miss Minutes' recorded lines (voice designed in ElevenLabs); anything not here falls back to the browser's voice
+const MM_CLIPS = {
+  [LINES.intro[0]]: 'l1', [LINES.intro[1]]: 'l2', [LINES.intro[2]]: 'l3',
+  'Whoa! Somethin\'s hit us! We\'re closin\' the TVA, everybody out!': 'l4',
+  'Doors are sealed, the TVA is closed. Stay safe out there, sugar…': 'l5',
+  [LINES.mm[0]]: 'l6', [LINES.mm[1]]: 'l7', [LINES.mm[2]]: 'l8',
 };
 const VOICES = {
   mm: { pitch: 1.55, rate: 1.06, prefer: ['Samantha', 'Karen', 'Victoria', 'Google US English'] },
@@ -360,7 +366,7 @@ export class TVAScene {
     this.speaking = who;
     if (who === 'mm') this.mm.talking = true;
     const typed = UI.dialog(name, text, cls);
-    const spoken = this.sfx.speak(text, VOICES[who]);
+    const spoken = who === 'mm' && MM_CLIPS[text] ? this.sfx.clip(`/audio/mm/${MM_CLIPS[text]}.mp3`) : this.sfx.speak(text, VOICES[who]);
     await typed;
     this.mm.talking = who === 'mm' && this.speaking === 'mm';
     await Promise.race([spoken, wait(1800 + text.length * 25)]);
@@ -387,6 +393,7 @@ export class TVAScene {
     this.alarm = true; this.alarmT = 0; this.state = 'alarm';
     const sfx = this.sfx;
     if (window.speechSynthesis) speechSynthesis.cancel();
+    sfx.stopClip();
     sfx.siren(true); sfx.glitch();
     this.feeds.alarmOn = true;
     UI.show('alarm-banner');

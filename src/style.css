@@ -158,3 +158,6 @@ html.modal { overflow: hidden; }
 @keyframes tilt { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 .mg-tilt { font: 13px/1.5 'Share Tech Mono', monospace; letter-spacing: .28em; text-transform: uppercase; color: #dfffea; max-width: 300px; margin: 0 auto; }
 @media (max-height: 520px) { #loader-ui { bottom: 3vh; gap: 8px; } .ld-meta { font-size: 10px; width: min(420px, 60vw); } }
+/* reel capture mode (Shift+R) */
+html.reel, html.reel * { cursor: none !important; }
+html.reel #sound-btn, html.reel #scroll-hint, html.reel #tooltip, html.reel #egg { display: none !important; }

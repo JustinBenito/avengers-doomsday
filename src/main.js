@@ -89,6 +89,7 @@ async function boot() {
     UI.show('loader-ui', false); UI.show('dialog', false); UI.show('sound-btn');
     document.body.classList.remove('locked');
     journey.start();
+    if (reel) journey.reel = true;
     const p = parseFloat(params.get('p') || '0');
     if (p > 0) requestAnimationFrame(() => { window.scrollTo(0, p * (document.documentElement.scrollHeight - innerHeight)); journey.read(); journey.p = journey.target; });
   };
@@ -124,6 +125,20 @@ async function boot() {
     document.getElementById('enter-fill').style.setProperty('--k', (enterK / 0.6).toFixed(3));
     if (enterK > 0.6) commitEnter();
   };
+  // Shift+R: reel mode. Hides the cursor and chrome, enters by itself, lets the TVA play out, then rides the whole journey
+  // to the final frame at a capture-friendly pace. Start your screen recorder, press Shift+R, sit back.
+  let reel = false;
+  addEventListener('keydown', async (e) => {
+    if (reel || !(e.shiftKey && e.key === 'R')) return;
+    reel = true; document.documentElement.classList.add('reel');
+    if (journey) journey.reel = true;
+    if (phase === 'loading') {
+      while (!ready) await new Promise((r) => setTimeout(r, 200));
+      enterK = 1; commitEnter();
+    } else if (phase === 'journey') journey.reel = true;
+  });
+  ctx.isReel = () => reel;
+
   document.getElementById('sound-btn').addEventListener('click', (e) => {
     sfx.setMuted(!sfx.muted);
     e.currentTarget.querySelector('b').textContent = sfx.muted ? 'OFF' : 'ON';

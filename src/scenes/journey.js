@@ -43,7 +43,8 @@ export class Journey {
   autoRide(dt) {
     const max = document.documentElement.scrollHeight - innerHeight;
     if (max <= 0) return;
-    if (this.riding && this.target < this.rideAt - 0.003) { this.riding = false; this.rideFrom = this.target; return; }
+    if (this.reel && !this.riding && this.target < 0.999) { this.riding = true; this.rideAt = this.target; }
+    if (this.riding && !this.reel && this.target < this.rideAt - 0.003) { this.riding = false; this.rideFrom = this.target; return; }
     if (!this.riding) {
       if (this.rideFrom === undefined) this.rideFrom = this.target;
       if (this.target > this.rideFrom + 0.0015 && this.target < 0.999) { this.riding = true; this.rideAt = this.target; }
@@ -51,7 +52,8 @@ export class Journey {
     }
     const at = Math.max(this.rideAt, this.target);
     // seconds per section: the branches' films, a quick Bifrost, then the battle and the reveal at a stately pace
-    const rate = at < B_END ? B_END / 62 : at < F_END ? (F_END - B_END) / 4 : (1 - F_END) / 80;
+    const k = this.reel ? 1.75 : 1;   // reel mode: the same ride, tightened for a ~90 second capture
+    const rate = k * (at < B_END ? B_END / 62 : at < F_END ? (F_END - B_END) / 4 : (1 - F_END) / 80);
     this.rideAt = Math.min(1, at + dt * rate);
     if (this.rideAt >= 1) { this.riding = false; this.rideFrom = 1; }
     scrollTo(0, this.rideAt * max); this.target = this.rideAt;

@@ -112,6 +112,18 @@ export class Sfx {
   thunder() { if (!this.ctx) return; const t = this.now, o = this.out(0.8); this.noise(t, 0.25, 0.6, o, { type: 'highpass', f0: 1200, f1: 400 }); this.noise(t + 0.1, 3.5, 0.6, o, { f0: 400, f1: 40, attack: 0.3 }); }
   glitch() { if (!this.ctx) return; const t = this.now, o = this.out(0); for (let i = 0; i < 6; i++) this.osc('square', 100 + Math.random() * 1600, t + i * 0.025, 0.03, 0.04, o, { attack: 0.002, release: 0.01 }); }
 
+  // a recorded line (Miss Minutes' ElevenLabs voice); resolves when it finishes
+  clip(url) {
+    return new Promise((resolve) => {
+      this.stopClip();
+      if (this.muted) return resolve();
+      const a = (this.clipEl = new Audio(url)); a.volume = 0.95;
+      const fin = () => resolve(); a.onended = fin; a.onerror = fin;
+      a.play().catch(fin);
+    });
+  }
+  stopClip() { if (this.clipEl) { this.clipEl.pause(); this.clipEl = null; } }
+
   speak(text, { pitch = 1, rate = 1, prefer = [] } = {}) {
     return new Promise((resolve) => {
       if (!window.speechSynthesis || this.muted || !this.ctx) return resolve();
