@@ -366,10 +366,12 @@ export class TVAScene {
     this.speaking = who;
     if (who === 'mm') this.mm.talking = true;
     const typed = UI.dialog(name, text, cls);
-    const spoken = who === 'mm' && MM_CLIPS[text] ? this.sfx.clip(`/audio/mm/${MM_CLIPS[text]}.mp3`) : this.sfx.speak(text, VOICES[who]);
+    const rec = who === 'mm' && MM_CLIPS[text];
+    const spoken = rec ? this.sfx.clip(`/audio/mm/${MM_CLIPS[text]}.mp3`) : this.sfx.speak(text, VOICES[who]);
     await typed;
     this.mm.talking = who === 'mm' && this.speaking === 'mm';
-    await Promise.race([spoken, wait(1800 + text.length * 25)]);
+    // a recorded line plays to its end (the next line would otherwise cut it off); synthesized speech gets a time cap
+    await Promise.race([spoken, wait(rec ? 15000 : 1800 + text.length * 25)]);
     await wait(500);
     this.mm.talking = false;
     this.speaking = null;

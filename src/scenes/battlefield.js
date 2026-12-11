@@ -1295,6 +1295,9 @@ export class Battlefield {
     if (this.figU) { const bs = sstep(0.8, 0.9, b);
       this.figU.uRv.value = sstep(0.58, 0.8, b); this.figU.uDim.value = dim * 0.12; this.figU.uBase.value = bs;
       this.witchU.uA.value = sstep(0.74, 0.9, b);
+      // as Doom rises out of the dark: his line from the Special Look, once per pass
+      if (b > 0.8 && !this.saidHell) { this.saidHell = true; this.ctx.sfx.clip('/audio/doom_hell.mp3'); }
+      if (b < 0.7) this.saidHell = false;
       this.voidMat.uniforms.uA.value = sstep(0.6, 0.85, b); this.voidMat.uniforms.uCov.value = sstep(0.77, 0.88, b); this.mistMat.uniforms.uA.value = bs;
       this.pool.material.opacity = bs * (0.32 + 0.05 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1)); }
     this.doomW.visible = rv > 0.001;

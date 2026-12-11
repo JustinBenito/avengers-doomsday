@@ -148,6 +148,12 @@ export class LoaderScene {
     this.dustMat.uniforms.uTime.value = t;
     this.lineMat.uniforms.uP.value = progress; this.lineMat.uniforms.uTime.value = t;
     // once loaded the line has done its job: it fades so the 'scroll to enter' prompt sits clear of it
+    // pin the line to the HTML readout: it sits a fixed gap above "TEMPORAL LOAD" and matches its width at any screen size
+    const meta = this.metaEl || (this.metaEl = document.querySelector('.ld-meta'));
+    if (meta) { const r = meta.getBoundingClientRect(), cam = this.camera;
+      const hh = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * (cam.position.z - this.line.position.z), hw = hh * cam.aspect;
+      this.line.position.y = (1 - 2 * (r.top - 26) / innerHeight) * hh;
+      this.line.scale.x = (r.width * 1.15 / innerWidth) * 2 * hw / 5.6; }
     this.lineGone = progress >= 1 ? Math.min(1, (this.lineGone || 0) + dt * 1.5) : 0;
     this.lineMat.uniforms.uA.value = clamp(1 - e * 3) * (1 - this.lineGone);
   }
