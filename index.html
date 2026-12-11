@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avengers: Doomsday — A Fan Experience by LGS</title>
+  <meta name="description" content="A cinematic, scroll-driven 3D fan tribute to Avengers: Doomsday. Built by LGS." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Share+Tech+Mono&family=Permanent+Marker&family=Inter:wght@300;400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <!-- Loading UI -->
+  <div id="loader-ui" class="hidden">
+    <div class="ld-meta"><span>TEMPORAL LOAD</span><span id="ld-pct">000%</span></div>
+    <div id="enter-btn" class="hidden"><span>SCROLL TO ENTER THE TVA</span><i></i><b id="enter-fill"></b></div>
+  </div>
+
+  <!-- TVA HUD -->
+  <div id="dialog" class="hidden">
+    <div class="dlg-speaker" id="dlg-speaker">MISS MINUTES</div>
+    <div class="dlg-text" id="dlg-text"></div>
+  </div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="alarm-banner" class="hidden">
+    <div class="ab-stripe"></div>
+    <div class="ab-text">⚠ IMPACT — SOMETHING HAS HIT THE TVA <span>FACILITY CLOSING</span></div>
+    <div class="ab-stripe"></div>
+  </div>
+  <div id="lockdown" class="hidden">LOCKDOWN PROTOCOL ENGAGED</div>
+
+  <!-- Journey HUD -->
+  <div id="caption" class="hidden"><div class="cap-k" id="cap-k"></div><div class="cap-t" id="cap-t"></div></div>
+  <div id="scroll-hint" class="hidden"><span>SCROLL</span><i></i></div>
+  <div id="labels"></div>
+
+  <section id="finale" class="hidden">
+    <div class="fin-stack">
+      <div class="fin-l">
+        <img class="fin-logo" src="/art/web/logo.webp" alt="Avengers: Doomsday" />
+        <div class="cd-date">IN THEATERS · DECEMBER 18</div>
+      </div>
+      <div class="fin-r">
+        <h1 class="fin-title">DOOMSDAY IS IN</h1>
+        <div class="cd" id="countdown">
+          <div class="cd-cell"><b id="cd-d">00</b><small>DAYS</small></div><i>:</i>
+          <div class="cd-cell"><b id="cd-h">00</b><small>HOURS</small></div><i>:</i>
+          <div class="cd-cell"><b id="cd-m">00</b><small>MINUTES</small></div><i>:</i>
+          <div class="cd-cell"><b id="cd-s">00</b><small>SECONDS</small></div>
+        </div>
+        <div class="fin-iv"><small>SEE IT IN</small><img src="/art/web/infinity_vision_logo.png" alt="Infinity Vision" /></div>
+      </div>
+    </div>
+  </section>
+  <footer id="credit" class="hidden">
+    <button id="rtd-btn" type="button"><span>ROAD TO DOOMSDAY</span><i>15 TITLES · WATCH LIST</i></button>
+    <div class="credit">BUILT BY <a href="https://limegreen.studio" target="_blank" rel="noopener">LGS · LIMEGREEN STUDIO</a></div>
+    <span class="disclaimer">Unofficial fan tribute · not affiliated with Marvel Studios or Disney · <button id="cred-btn" type="button">Credits</button></span>
+  </footer>
+
+  <!-- Road to Doomsday: the official watch list -->
+  <section id="rtd" class="hidden" aria-label="Road to Doomsday">
+    <div class="rtd-head">
+      <small>THE OFFICIAL WATCH LIST</small>
+      <h2>ROAD TO DOOMSDAY</h2>
+    </div>
+    <div class="rtd-track" id="rtd-track"></div>
+    <div class="rtd-nav">
+      <button id="rtd-prev" type="button" aria-label="Previous">‹</button>
+      <span id="rtd-count">01 / 15</span>
+      <button id="rtd-next" type="button" aria-label="Next">›</button>
+    </div>
+    <button id="rtd-close" type="button" aria-label="Close">CLOSE ✕</button>
+  </section>
+
+  <!-- Credits -->
+  <section id="creds" class="hidden" aria-label="Credits">
+    <div class="creds-in">
+      <h3>CREDITS &amp; OWNERSHIP</h3>
+      <p>An unofficial, non-commercial fan tribute by LGS · Limegreen Studio. Not affiliated with, endorsed or sponsored by Marvel Studios, The Walt Disney Company or 20th Century Studios.</p>
+      <ul>
+        <li><b>Avengers: Doomsday</b>, its title treatment, characters, names and likenesses © Marvel Studios / Disney.</li>
+        <li><b>Film footage and stills</b> in the branches section © Marvel Studios / Disney; X-Men footage © 20th Century Studios.</li>
+        <li><b>Road to Doomsday</b> titles and logos © Marvel Studios / Disney; X-Men titles © 20th Century Studios. Watch list as published by Marvel.</li>
+        <li><b>Infinity Vision</b> name and logo © their owners.</li>
+        <li><b>Hero artwork</b> (paper cut-out heroes) is fan art by its original artists, used with credit; artist links to be listed here.</li>
+        <li><b>Doctor Doom throne statue</b> photograph © its manufacturer and photographer.</li>
+        <li><b>Xbot</b> character rig from the three.js examples (Mixamo / Adobe).</li>
+        <li>Typefaces: Anton, Bebas Neue, Share Tech Mono, Permanent Marker and Inter via Google Fonts (SIL Open Font License).</li>
+        <li>Built with three.js and Vite. Everything else designed, illustrated and coded by LGS.</li>
+      </ul>
+      <button id="creds-close" type="button">CLOSE ✕</button>
+    </div>
+  </section>
+
+  <button id="sound-btn" class="hidden" aria-label="Toggle sound">SOUND <b>ON</b></button>
+  <div id="scroll-space"></div>
+
+  <!-- Mobile gate -->
+  <div id="mobile-gate" class="hidden">
+    <div class="mg-fog"></div>
+    <div class="mg-inner">
+      <p class="mg-see">see it in</p>
+      <div class="mg-logo">
+        <svg class="mg-inf" viewBox="0 0 120 56"><path d="M30 28c0-9 7-16 16-16 14 0 14 32 28 32 9 0 16-7 16-16s-7-16-16-16c-14 0-14 32-28 32-9 0-16-7-16-16z" /></svg>
+        <div class="mg-word"><b>INFINITY</b><span>VISION</span></div>
+        <svg class="mg-scratch" viewBox="0 0 300 120" preserveAspectRatio="none"><path d="M8 70 C 60 40, 120 95, 170 55 S 260 30, 292 62 M14 52 C 80 90, 150 20, 210 70 S 270 80, 290 44" /></svg>
+      </div>
+      <p class="mg-hand">desktops, i mean.</p>
+      <p class="mg-small">AVENGERS: DOOMSDAY · BUILT BY <a href="https://limegreen.studio">LGS</a></p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

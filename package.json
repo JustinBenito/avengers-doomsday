@@ -1,0 +1,19 @@
+{
+  "name": "avengers-doomsday-lgs",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "sharp": "^0.35.6",
+    "vite": "^6.4.6"
+  }
+}

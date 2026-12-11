@@ -1,0 +1,174 @@
+import * as THREE from 'three';
+import { createPost } from './core/post.js';
+import { Sfx } from './core/audio.js';
+import { clamp, damp, tween, updateTweens, easeIn, easeOut } from './core/util.js';
+import { LoaderScene } from './scenes/loader.js';
+import * as UI from './ui.js';
+import { initRoad } from './road.js';
+
+const params = new URLSearchParams(location.search);
+const narrow = matchMedia('(max-width: 860px)').matches;
+const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+
+if ((narrow || touchOnly) && !params.has('force')) UI.mobileGate();
+else { initRoad(); boot(); }
+
+async function boot() {
+  history.scrollRestoration = 'manual';
+  window.scrollTo(0, 0);
+  document.body.classList.add('locked');
+
+  const canvas = document.getElementById('gl');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  const pr = Math.min(devicePixelRatio, 2);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const post = createPost(renderer);
+  post.resize(innerWidth, innerHeight, pr);
+  const sfx = new Sfx();
+  const flash = { v: 0, color: new THREE.Color(1, 1, 1) };
+  const mouse = new THREE.Vector2();
+  let mouseTravel = 0;
+  addEventListener('pointermove', (e) => {
+    const nx = (e.clientX / innerWidth) * 2 - 1, ny = -(e.clientY / innerHeight) * 2 + 1;
+    mouseTravel += Math.hypot(nx - mouse.x, ny - mouse.y);
+    mouse.set(nx, ny);
+  });
+
+  // ---------- loading ----------
+  const loader = new LoaderScene(renderer);
+  await Promise.all([loader.init(), document.fonts.ready]);
+  let shown = 0;
+  UI.show('loader-ui');
+
+  let real = 0;
+  const ctx = { renderer, sfx, post, flash, mouse, params };
+  let tva, journey;
+  window.__dbg = { loader, post, ctx, get tva() { return tva; }, get journey() { return journey; } };
+  const loadAll = (async () => {
+    const steps = [
+      import('./scenes/tva.js').then((m) => (tva = new m.TVAScene(ctx))),
+      import('./scenes/journey.js').then((m) => (journey = new m.Journey(ctx))),
+    ];
+    let done = 0;
+    steps.forEach((p) => p.then(() => (real = ++done / (steps.length + 1))));
+    await Promise.all(steps);
+    await Promise.all([tva.load(), journey.load()]);
+    // compile shaders off the critical path
+    renderer.compile(tva.scene, tva.camera);
+    journey.compile(renderer);
+    real = 1;
+  })();
+  loadAll.catch((e) => console.error(e));
+
+  let phase = 'loading';
+  let charge = 0;
+  const jump = params.get('s');
+
+  const startTVA = async () => {
+    phase = 'tva';
+    UI.show('loader-ui', false);
+    UI.show('sound-btn');
+    tva.start(jump === 'alarm');
+  };
+  const startJourney = () => {
+    phase = 'journey';
+    UI.show('loader-ui', false); UI.show('dialog', false); UI.show('sound-btn');
+    document.body.classList.remove('locked');
+    journey.start();
+    const p = parseFloat(params.get('p') || '0');
+    if (p > 0) requestAnimationFrame(() => { window.scrollTo(0, p * (document.documentElement.scrollHeight - innerHeight)); journey.read(); journey.p = journey.target; });
+  };
+  ctx.toJourney = startJourney;
+
+  // scroll (or swipe / key) to enter: scrubs the push-through, commits past a threshold
+  let enterK = 0, entering = false, ready = false;
+  const enterInput = (d) => {
+    if (phase !== 'loading' || !ready || entering) return;
+    enterK = clamp(enterK + d);
+  };
+  addEventListener('wheel', (e) => enterInput(e.deltaY / 900), { passive: true });
+  let ty = 0;
+  addEventListener('touchstart', (e) => (ty = e.touches[0].clientY), { passive: true });
+  addEventListener('touchmove', (e) => { enterInput((ty - e.touches[0].clientY) / 500); ty = e.touches[0].clientY; }, { passive: true });
+  addEventListener('keydown', (e) => { if (['ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) enterInput(0.34); });
+  const commitEnter = async () => {
+    entering = true;
+    sfx.init();
+    sfx.whoosh(1.2, 0.6);
+    sfx.drone('tva', { base: 49, color: 500, gain: 0.08 });
+    UI.show('enter-btn', false);
+    const k0 = loader.exit;
+    await tween(0.9, (k) => { loader.exit = k0 + (1 - k0) * k; flash.v = loader.exit ** 3; flash.color.setRGB(0.6, 1, 0.75); }, easeIn);
+    startTVA();
+    tween(1.2, (k) => (flash.v = 1 - k), easeOut);
+  };
+  ctx.enterTick = (dt) => {
+    if (entering) return;
+    if (!ready && shown > 0.995 && real === 1) { ready = true; UI.show('enter-btn'); }
+    enterK = Math.max(0, enterK - dt * 0.12);
+    loader.exit = damp(loader.exit, enterK * 0.35, 6, dt);
+    document.getElementById('enter-fill').style.setProperty('--k', (enterK / 0.6).toFixed(3));
+    if (enterK > 0.6) commitEnter();
+  };
+  document.getElementById('sound-btn').addEventListener('click', (e) => {
+    sfx.setMuted(!sfx.muted);
+    e.currentTarget.querySelector('b').textContent = sfx.muted ? 'OFF' : 'ON';
+  });
+
+  if (jump) {
+    await loadAll;
+    sfx.init();
+    if (jump === 'tva' || jump === 'alarm') startTVA();
+    else startJourney();
+  }
+
+  addEventListener('resize', () => {
+    renderer.setSize(innerWidth, innerHeight);
+    post.resize(innerWidth, innerHeight, pr);
+    const a = innerWidth / innerHeight;
+    loader.resize(a); tva && tva.resize(a); journey && journey.resize(a);
+  });
+  loader.resize(innerWidth / innerHeight);
+
+  // ---------- loop ----------
+  const clock = new THREE.Clock();
+  function frame() {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+    updateTweens(dt);
+
+    if (phase === 'loading') {
+      charge = clamp(charge + dt * 0.24 + Math.min(mouseTravel, 0.5) * 0.06);
+      mouseTravel = 0;
+      const target = Math.min(real, charge);
+      shown = damp(shown, target, 6, dt);
+      loader.update(t, dt, mouse, shown);
+      document.getElementById('ld-pct').textContent = String(Math.round(shown * 100)).padStart(3, '0') + '%';
+      ctx.enterTick(dt);
+      post.setScene(loader.scene, loader.camera);
+      post.setLook({ bloom: 0.45, radius: 0.5, threshold: 0.7, vig: 1.1, grain: 0.05, ca: 0.004, sat: 1.05, tint: [0.97, 1.02, 1], lift: [0, 0.002, 0.001], exposure: 1.0 });
+    } else if (phase === 'tva') {
+      tva.update(t, dt, mouse);
+      post.setScene(tva.scene, tva.camera);
+      post.setLook(tva.look);
+    } else {
+      const r = journey.update(t, dt, mouse);
+      post.setScene(r.scene, r.camera);
+      post.setLook(r.look);
+    }
+    const jf = phase === 'journey' ? journey.flash : 0;
+    const u = post.grade.uniforms;
+    u.uFlash.value = Math.max(flash.v, jf);
+    u.uFlashColor.value.copy(jf > flash.v ? journey.flashColor : flash.color);
+    u.uShake.value = (tva && phase === 'tva' ? tva.shake : 0) + (phase === 'journey' ? journey.shake : 0);
+    post.render(dt, t);
+    requestAnimationFrame(frame);
+  }
+  frame();
+}
