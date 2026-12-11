@@ -48,7 +48,7 @@ export function initRoad() {
   sec.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
   $('rtd-prev').onclick = () => go(-1); $('rtd-next').onclick = () => go(1);
   const open = (el, on) => { el.classList.toggle('hidden', !on); document.documentElement.classList.toggle('modal', on); };
-  $('rtd-btn').onclick = () => { open(sec, true); track.scrollLeft = 0; requestAnimationFrame(count); };
+  const rb = $('rtd-btn'); if (rb) rb.onclick = () => { open(sec, true); track.scrollLeft = 0; requestAnimationFrame(count); };
   $('rtd-close').onclick = () => open(sec, false);
   $('cred-btn').onclick = () => open($('creds'), true);
   $('creds-close').onclick = () => open($('creds'), false);
