@@ -849,8 +849,50 @@ export class Battlefield {
       const m = new THREE.Mesh(g, this.mistMat); m.position.set(25 + (sd - .5) * 160, y, z); m.renderOrder = 10 + i; m.frustumCulled = false; this.doomW.add(m);
     });
     this.figU = uni; this.fig = fig; this.figInfo = { footY, headY };
+    this.buildWitches();
     this.doomPlate.visible = false;
     this.sigil.position.set(25, headY + 150, -680);
+  }
+
+  buildWitches() {
+    // Latverian witches standing in the smoke behind the throne: dark shapes that only take light at the rim and mask.
+    // The middle witch from the reference is pushed violet and sits closest, lit in purple.
+    const W = [
+      { id: 'witch_purple', asp: 629 / 1140, x: -300, z: -500, h: 660, rim: [0.72, 0.35, 1.0], key: 1.0, ph: 0.0 },
+      { id: 'witch_brown', asp: 634 / 1116, x: 330, z: -520, h: 650, rim: [0.35, 1.0, 0.55], key: 0.7, ph: 2.1 },
+      { id: 'witch_green', asp: 593 / 1149, x: -505, z: -620, h: 640, rim: [0.35, 1.0, 0.55], key: 0.55, ph: 4.2 },
+    ];
+    this.witchU = { uA: { value: 0 }, uTime: this.uTime };
+    for (const w of W) {
+      const t = tex(`/art/witches/${w.id}.webp`);
+      const m = new THREE.ShaderMaterial({
+        uniforms: { ...this.witchU, uMap: { value: t }, uRim: { value: new THREE.Color(...w.rim) }, uKey: { value: w.key }, uPh: { value: w.ph } },
+        transparent: true, depthWrite: false, fog: false,
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+        fragmentShader: `uniform sampler2D uMap; uniform float uA, uTime, uKey, uPh; uniform vec3 uRim; varying vec2 vUv; ${GLSL_NOISE}
+          float A(vec2 o){ return texture2D(uMap, vUv + o).a; }
+          void main(){
+            vec4 c = texture2D(uMap, vUv); if (c.a < .02) discard;
+            float l = dot(c.rgb, vec3(.2126,.7152,.0722));
+            // they stay in shadow: light falls from above onto hood and mask, the robes sink into the mist
+            float top = smoothstep(.35, .95, vUv.y);
+            vec3 o = c.rgb * (.1 + .7 * top * top * uKey);
+            float mask = smoothstep(.45, .8, l) * step(.72, vUv.y);           // the metal masks catch the light
+            o += c.rgb * mask * 1.1 * uKey;
+            float e = .006, ab = (A(vec2(e,0.)) + A(vec2(-e,0.)) + A(vec2(0.,e)) + A(vec2(0.,-e)))*.25;
+            o += uRim * .55 * clamp((c.a - ab) * 4., 0., 1.) * (.5 + .5*top) * (.8 + .2*sin(uTime*1.3 + uPh));
+            o += uRim * .05 * top;
+            // drifting smoke passes in front of them
+            float sm = smoothstep(.45, .85, fbm(vUv*vec2(2.,3.) + vec2(uTime*.02 + uPh, -uTime*.035)));
+            o *= 1. - sm * .65;
+            o *= mix(.35, 1., smoothstep(.2, .7, vUv.y));   // robes sink into the dark
+            float a = c.a * smoothstep(.05, .45, vUv.y) * uA * (1. - sm * .25);
+            gl_FragColor = vec4(o, a); }`,
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w.h * w.asp, w.h), m);
+      mesh.position.set(w.x, w.h / 2 - 110, w.z); mesh.renderOrder = 5; mesh.frustumCulled = false;
+      this.doomW.add(mesh);
+    }
   }
 
   async loadDoomModel() {
@@ -1244,6 +1286,7 @@ export class Battlefield {
     const rv = sstep(0.56, 0.7, b), dim = sstep(0.82, 0.95, b);
     if (this.figU) { const bs = sstep(0.8, 0.9, b);
       this.figU.uRv.value = sstep(0.58, 0.8, b); this.figU.uDim.value = dim * 0.12; this.figU.uBase.value = bs;
+      this.witchU.uA.value = sstep(0.74, 0.9, b);
       this.voidMat.uniforms.uA.value = sstep(0.6, 0.85, b); this.voidMat.uniforms.uCov.value = sstep(0.77, 0.88, b); this.mistMat.uniforms.uA.value = bs;
       this.pool.material.opacity = bs * (0.32 + 0.05 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1)); }
     this.doomW.visible = rv > 0.001;
