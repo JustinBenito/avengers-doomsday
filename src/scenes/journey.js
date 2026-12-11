@@ -38,22 +38,28 @@ export class Journey {
   }
   resize(a) { this.branches.resize(a); this.bifrost.resize(a); this.field.resize(a); }
 
-  // once you step into the Bifrost it carries you: a single nudge past the threshold and the ride runs itself to the battlefield
-  bifrostRide(dt) {
+  // one scroll is enough: the journey then plays itself as a slow guided walkthrough. Scroll back and you take the wheel;
+  // scroll forward again and it carries on from there.
+  autoRide(dt) {
     const max = document.documentElement.scrollHeight - innerHeight;
     if (max <= 0) return;
-    if (this.target < B_END - 0.01) this.rideDone = false;
-    if (!this.riding && !this.rideDone && this.target > B_END + 0.002 && this.target < F_END) { this.riding = true; this.rideAt = this.target; }
-    if (!this.riding) return;
-    if (this.target < this.rideAt - 0.003) { this.riding = false; this.rideDone = true; return; }   // they scrolled back: hand control back
-    this.rideAt = Math.max(this.rideAt, this.target) + dt * (F_END - B_END) / 3.6;
-    if (this.rideAt >= F_END + 0.006) { this.rideAt = F_END + 0.006; this.riding = false; this.rideDone = true; }
+    if (this.riding && this.target < this.rideAt - 0.003) { this.riding = false; this.rideFrom = this.target; return; }
+    if (!this.riding) {
+      if (this.rideFrom === undefined) this.rideFrom = this.target;
+      if (this.target > this.rideFrom + 0.0015 && this.target < 0.999) { this.riding = true; this.rideAt = this.target; }
+      else { this.rideFrom = Math.min(this.rideFrom, this.target); return; }
+    }
+    const at = Math.max(this.rideAt, this.target);
+    // seconds per section: the branches' films, a quick Bifrost, then the battle and the reveal at a stately pace
+    const rate = at < B_END ? B_END / 62 : at < F_END ? (F_END - B_END) / 4 : (1 - F_END) / 80;
+    this.rideAt = Math.min(1, at + dt * rate);
+    if (this.rideAt >= 1) { this.riding = false; this.rideFrom = 1; }
     scrollTo(0, this.rideAt * max); this.target = this.rideAt;
   }
 
   update(t, dt, mouse) {
     this.read();
-    if (this.started) this.bifrostRide(dt);
+    if (this.started) this.autoRide(dt);
     // weighted scroll: the scene trails the scrollbar with inertia and a speed limit, so a hard flick glides instead of jumping
     { const v = (this.target - this.p) * (1 - Math.exp(-dt * 2.4)), lim = 0.085 * dt;
       this.p += Math.max(-lim, Math.min(lim, v)); }

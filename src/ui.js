@@ -60,4 +60,10 @@ export function startCountdown() {
   tick(); setInterval(tick, 1000);
 }
 
-export function mobileGate() { show('mobile-gate'); document.body.classList.add('locked'); }
+let gateWasLocked = null;
+export function mobileGate(on = true) {
+  const b = document.body.classList;
+  if (on && gateWasLocked === null) { gateWasLocked = b.contains('locked'); b.add('locked'); }
+  if (!on && gateWasLocked !== null) { b.toggle('locked', gateWasLocked); gateWasLocked = null; }
+  show('mobile-gate', on);
+}

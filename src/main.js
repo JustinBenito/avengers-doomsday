@@ -11,8 +11,15 @@ const params = new URLSearchParams(location.search);
 const narrow = matchMedia('(max-width: 860px)').matches;
 const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 
-if ((narrow || touchOnly) && !params.has('force')) UI.mobileGate();
-else { initRoad(); initEggs(); boot(); }
+// phones get it in landscape only: portrait shows the Infinity Vision card asking for a tilt, and turning the phone starts it
+const phone = (touchOnly || (narrow && matchMedia('(pointer: coarse)').matches)) && !params.has('force');
+let booted = false;
+const start = () => { if (booted) return; booted = true; initRoad(); initEggs(); boot(); };
+if (phone) {
+  const portrait = matchMedia('(orientation: portrait)');
+  const check = () => { if (portrait.matches) UI.mobileGate(); else { UI.mobileGate(false); start(); } };
+  portrait.addEventListener('change', check); check();
+} else start();
 
 async function boot() {
   history.scrollRestoration = 'manual';

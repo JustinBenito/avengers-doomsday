@@ -378,11 +378,11 @@ export class Battlefield {
     for (let i = 0; i < N; i++) { pos.set([H.x + (r() - 0.5) * 120, r() * 30, H.z + (r() - 0.7) * 120], i * 3); seed[i] = r(); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
     this.dustMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: this.uTime, map: { value: glowSprite(64) }, uA: { value: 1 }, uBlow: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: this.uTime, map: { value: glowSprite(64) }, uA: { value: 1 }, uBlow: { value: 0 }, uWar: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `attribute float seed; uniform float uTime, uBlow; varying float vA;
         void main(){ vec3 p = position; p.x += mod(uTime*(1.5+seed*3.) + seed*120. + uBlow*200.*seed, 120.) - 60.; p.y += sin(uTime*.5+seed*30.)*.5 + uBlow*seed*40.;
           vec4 mv = modelViewMatrix*vec4(p,1.); gl_Position = projectionMatrix*mv; gl_PointSize = (1. + seed*3.)*(20./-mv.z); vA = smoothstep(200.,3.,-mv.z) * smoothstep(.4, 2., -mv.z) * (.3+.7*seed); }`,
-      fragmentShader: `uniform sampler2D map; uniform float uA; varying float vA; void main(){ gl_FragColor = vec4(vec3(.8,.78,.7)*texture2D(map, gl_PointCoord).a*vA*uA*.16, 1.); }`,
+      fragmentShader: `uniform sampler2D map; uniform float uA, uWar; varying float vA; void main(){ gl_FragColor = vec4(vec3(.8,.78,.7)*texture2D(map, gl_PointCoord).a*vA*uA*(.16 + uWar*.22), 1.); }`,
     });
     const pts = new THREE.Points(g, this.dustMat); pts.frustumCulled = false; this.scene.add(pts);
     // impact debris: sand thrown up in a crown when a hero lands
@@ -566,6 +566,11 @@ export class Battlefield {
     for (let i = 0; i < 18; i++) { const a = (i / 17 - 0.5) * 2.8, R = 200 + r() * 160; add(150 + r() * 80, 45 + r() * 40, H.x + Math.sin(a) * R, H.z - Math.cos(a) * R, r() * 10, 0.8, -3); }
     // low foreground wisps right at the heroes' feet
     for (let i = 0; i < 6; i++) add(5 + r() * 4, 0.9 + r() * 0.6, H.x + (r() - 0.5) * 12, H.z + 1.5 - r() * 6, r() * 10, 0.3, 3);
+    // the fight itself: churned-up battle dust rolling between and behind the heroes, low drifts in front of their boots
+    this.warSmoke = [];
+    const war = (m) => { m.material.uniforms.uCol.value.setRGB(0.26, 0.24, 0.2); this.warSmoke.push(m); };
+    for (let i = 0; i < 14; i++) war(add(16 + r() * 18, 5 + r() * 7, H.x + (r() - 0.5) * 50, H.z - 4 - r() * 14, r() * 10, 0.75, 1));
+    for (let i = 0; i < 8; i++) war(add(7 + r() * 7, 1.3 + r() * 1.6, H.x + (r() - 0.5) * 30, H.z + 1 + r() * 5, r() * 10, 0.6, 3));
   }
 
   buildStorm() {
@@ -1205,7 +1210,10 @@ export class Battlefield {
       }
       this.skyMat.color.setScalar(1 + flash * 1.4 * sk);
       const sa = sk * (1 - sstep(0.44, 0.56, b));
-      for (const m of this.smokeLayers || []) { m.visible = sa > 0.01; m.lookAt(cam.position.x, m.position.y, cam.position.z); m.material.uniforms.uFlash.value = flash; if (!this.footSmoke.includes(m)) m.material.uniforms.uA.value = sa; } }
+      for (const m of this.smokeLayers || []) { m.visible = sa > 0.01; m.lookAt(cam.position.x, m.position.y, cam.position.z); m.material.uniforms.uFlash.value = flash; if (!this.footSmoke.includes(m) && !this.warSmoke.includes(m)) m.material.uniforms.uA.value = sa; }
+      const war = sstep(0.01, 0.09, b) * (1 - sstep(0.5, 0.6, b));
+      for (const m of this.warSmoke) { m.visible = war > 0.01; m.material.uniforms.uA.value = war * 0.95; }
+      this.dustMat.uniforms.uWar.value = war; }
     this.fitShadow(b > 0.4 ? true : b > 0.17 ? 'mid' : false);
 
     // heroes pop up out of Bifrost strikes, one after another, then fight

@@ -14,6 +14,8 @@ export const FILMS = [
 const Z0 = 22, Z1 = -300, ZEND = -338;
 const camPath = (z, out = new THREE.Vector3()) => out.set(Math.sin(z * 0.021) * 2.2, 1.2 * Math.sin(z * 0.017 + 1.0), z);
 const conv = (z) => sstep(ZEND, -240, z);
+// the branch the camera is nearest to (not merely the first one in range: they overlap)
+const nearestBranch = (z) => { let bi = -1, bd = 70; BRANCHES.forEach((b, i) => { const d = Math.abs(z - b.zc); if (d < bd) { bd = d; bi = i; } }); return bi; };
 const BRANCHES = [
   { zc: -62, ang: -0.45, side: 1 },
   { zc: -148, ang: 2.75, side: -1 },
@@ -34,16 +36,17 @@ function center(i, z, out = new THREE.Vector3()) {
 const SHARED = /* glsl */`
 uniform float uTime, uPump, uHL, uEnd;
 uniform vec2 uRes;
-uniform sampler2D uVidA, uVidB; uniform float uWA, uWB, uVidOn;
+uniform sampler2D uVidA, uVidB; uniform float uWA, uWB, uVidOn; uniform vec2 uFC;
 float hsh(float n){ return fract(sin(n*127.1)*43758.5453); }
 vec3 film(vec2 suv, float wz, vec3 nrm, out float win){
-  vec2 uv = suv;
-  float a = uRes.x/uRes.y, va = 16./9.;
-  if (a > va) uv.y = (uv.y-.5)*va/a + .5; else uv.x = (uv.x-.5)*a/va + .5;
-  uv += nrm.xy*.012;
-  uv = clamp(uv*.94 + .03, 0., 1.);
+  // the picture is pinned to where the branch crosses the screen, so faces land on the fibres, not off in the dark
+  float a = uRes.x/uRes.y, va = 16./9., S = .78;
+  vec2 uv = vec2((suv.x - uFC.x) * a / (S * va), (suv.y - uFC.y) / S) + .5;
+  uv += nrm.xy*.01;
+  vec2 ed = smoothstep(vec2(0.), vec2(.08), uv) * smoothstep(vec2(1.), vec2(.92), uv);
+  uv = clamp(uv, 0., 1.);
   float near = smoothstep(70., 8., abs(wz - cameraPosition.z));
-  win = max(uWA, uWB) * uVidOn * near * .35;   // just a reflection on the fibres: the picture itself plays centre frame
+  win = max(uWA, uWB) * uVidOn * near * ed.x * ed.y;
   return uWA > uWB ? texture2D(uVidA, uv).rgb : texture2D(uVidB, uv).rgb;
 }`;
 
@@ -92,7 +95,7 @@ void main(){
   vec3 green = mix(vec3(.05,.55,.24), vec3(.35,1.,.6), b1);
   vec3 base = green * fib * (.06 + .3*fill) * (.45 + .55*uHL);
   base += mix(vec3(.4,1.,.65), vec3(1.,.82,.4), .55) * f1 * pulse * fill * .45;
-  vec3 movie = mov * (.45 + 1.1*fib) * (.7 + .4*uHL);
+  vec3 movie = mov * (.38 + .8*fib) * (.65 + .3*uHL);
   vec3 col = mix(base, movie + base*.25, win * uRich);
   col += vec3(.1,.7,.35) * fres * (.08 + .2*uHL) * fill * (1.-win*.7);
   col = mix(col, mix(vec3(.6,.7,.75), spectrum(vUv.y*2. + wz*.02 + uTime*.2), .4) * fib * 1.1, uEnd*.45);
@@ -137,6 +140,7 @@ export class Branches {
     this.uTime = { value: 0 };
     this.uPump = { value: 0 };
     this.uEnd = { value: 0 };
+    this.uFC = { value: new THREE.Vector2(0.5, 0.5) };
     const pr = Math.min(devicePixelRatio, 2);
     this.uRes = { value: new THREE.Vector2(innerWidth * pr, innerHeight * pr) };
 
@@ -155,7 +159,6 @@ export class Branches {
     this.buildMotes();
     this.buildTree();
     this.buildNexus();
-    this.buildScreen();
     this.lookAt = new THREE.Vector3(0, 0, -20);
     this.active = null;
   }
@@ -165,7 +168,7 @@ export class Branches {
     return {
       uTime: this.uTime, uPump: this.uPump, uEnd: this.uEnd, uRes: this.uRes, uHL: { value: 0 },
       uVidA: { value: vids[0] ? vids[0].t : this.black }, uVidB: { value: vids[1] ? vids[1].t : this.black },
-      uWA: { value: 0 }, uWB: { value: 0 }, uVidOn: { value: i < 0 ? 0 : 1 },
+      uWA: { value: 0 }, uWB: { value: 0 }, uVidOn: { value: i < 0 ? 0 : 1 }, uFC: this.uFC,
       ...extra,
     };
   }
@@ -343,41 +346,6 @@ export class Branches {
     this.scene.add(this.nexus);
   }
 
-  buildScreen() {
-    // the branch's film, woven out of the same threads, held dead centre in frame while the camera skims the branch
-    this.scrMat = new THREE.ShaderMaterial({
-      uniforms: { uVid: { value: this.black }, uA: { value: 0 }, uTime: this.uTime, uRes: this.uRes, uEnd: this.uEnd },
-      transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-      fragmentShader: `uniform sampler2D uVid; uniform float uA, uTime; uniform vec2 uRes; varying vec2 vUv; ${GLSL_NOISE}
-        float hh(float n){ return fract(sin(n*127.1)*43758.5453); }
-        void main(){
-          float asp = uRes.x / uRes.y;
-          vec2 p = (vUv - .5) * vec2(asp, 1.);
-          float W = min(.62 * asp, 1.02) * .5, H = W * 9. / 16.;
-          vec2 q = p / vec2(W, H);                                   // -1..1 inside the frame
-          vec2 uv = q * .5 + .5;
-          // edges fray into loose threads instead of a hard rectangle
-          float fray = .07 * (vnoise(vec2(uv.y * 30., uTime * .4)) - .5) + .05 * (vnoise(vec2(uv.x * 26., uTime * .3 + 9.)) - .5);
-          vec2 e = 1. - abs(q) + fray;
-          float m = smoothstep(0., .16, e.x) * smoothstep(0., .2, e.y);
-          if (m <= 0.) discard;
-          // horizontal fibres the picture is carried on, drifting like the Loom's threads
-          float s = uv.y * 150. + sin(uv.x * 5. + uTime * .5) * 1.4 + vnoise(vec2(uv.x * 3., uv.y * 40.)) * 2.;
-          float id = floor(s), f = fract(s);
-          float strand = smoothstep(.5, .12, abs(f - .5)) * (.55 + .45 * hh(id));
-          float pulse = pow(fract(uv.x * .6 - uTime * (.15 + hh(id + 3.) * .3) + hh(id) * 5.), 22.) * 1.5;
-          vec3 v = texture2D(uVid, clamp(uv, 0., 1.)).rgb;
-          vec3 col = v * (.4 + .85 * strand) + vec3(.4, 1., .65) * pulse * strand * .25;
-          col = mix(col, col * vec3(.7, 1.1, .85), (1. - m) * .8);   // frayed edge goes Loom-green
-          gl_FragColor = vec4(col * m * uA, 1.);
-        }`,
-    });
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.scrMat);
-    q.frustumCulled = false; q.renderOrder = 20;
-    this.scene.add(q);
-  }
-
   resize(a) {
     this.camera.aspect = a; this.camera.updateProjectionMatrix();
     const pr = Math.min(devicePixelRatio, 2);
@@ -389,7 +357,7 @@ export class Branches {
     const z = THREE.MathUtils.lerp(Z0, Z1, easeInOut(clamp(lp)) * 0.15 + clamp(lp) * 0.85);
     const cam = this.camera;
     camPath(z, cam.position);
-    { const fi = BRANCHES.findIndex((b) => Math.abs(z - b.zc) < 70);
+    { const fi = nearestBranch(z);
       if (fi >= 0) { let fw = 0; for (const v of this.videos) if (v.f.branch === fi) fw = Math.max(fw, sstep(0.1, 0.6, gauss(z - 9, v.z, WIN * 0.75)));
         this._close = damp(this._close || 0, fw, 2.5, dt);
         cam.position.lerp(center(fi, z - 2), 0.62 * this._close); } else this._close = damp(this._close || 0, 0, 2.5, dt); }
@@ -409,14 +377,15 @@ export class Branches {
       for (const m of mats) {
         const u = m.uniforms;
         u.uHL.value = damp(u.uHL.value, w, 3, dt);
-        u.uWA.value = damp(u.uWA.value, vs[0], 4, dt); u.uWB.value = damp(u.uWB.value, vs[1], 4, dt);
+        u.uWA.value = damp(u.uWA.value, vs[0], 4, dt); u.uWB.value = damp(u.uWB.value, vs[1] ?? 0, 4, dt);
       }
     });
     const ahead = camPath(z - 18);
     const tr = sstep(0.62, 0.86, lp) * (1 - sstep(0.04, 0.3, bw));
     ahead.lerp(this.tree.position, tr * 0.8);
-    const bi = BRANCHES.findIndex((b) => Math.abs(z - b.zc) < 70);
-    if (bi >= 0) ahead.lerp(center(bi, z - 10), 0.62 * gauss(z, BRANCHES[bi].zc, 44));
+    const bi = nearestBranch(z);
+    // while a film plays, swing to look down the branch so it (and the picture on it) holds the middle of the frame
+    if (bi >= 0) ahead.lerp(center(bi, z - 14), Math.max(0.62 * gauss(z, BRANCHES[bi].zc, 44), 0.9 * this._close));
     // steer by direction, never by a point the camera can overtake on a fast scroll (that flipped it round),
     // and never let it look back down the path
     const want = ahead.sub(cam.position).normalize();
@@ -427,6 +396,11 @@ export class Branches {
     this.lookAt.copy(cam.position).addScaledVector(this.lookDir, 20);
     cam.lookAt(this.lookAt);
     cam.rotation.z += Math.sin(z * 0.018) * 0.05;
+    if (bi >= 0) {   // where the branch sits on screen right now: the film is centred there
+      cam.updateMatrixWorld(); const fc = center(bi, z - 7).project(cam);
+      const tx = clamp(fc.x * 0.5 + 0.5, 0.25, 0.75), ty = clamp(fc.y * 0.5 + 0.5, 0.25, 0.75);
+      this.uFC.value.x = damp(this.uFC.value.x, tx, 5, dt); this.uFC.value.y = damp(this.uFC.value.y, ty, 5, dt);
+    }
 
     this.treeMat.uniforms.uA.value = tr * (1 - sstep(0.93, 1, lp) * 0.6);
     this.treeMat.uniforms.uGhost.value = 0.3 * this.uPump.value * (1 - bw * 0.6);
@@ -435,9 +409,6 @@ export class Branches {
     this.uEnd.value = end;
     this.nexus.scale.setScalar(0.01 + end * 34 + Math.sin(t * 8) * 1.2 * end);
     this.nexusMat.color.setRGB(0.3 + end * 0.7, 0.8 + end * 0.2, 0.5 + end * 0.5);
-    { const w = best ? sstep(0.15, 0.6, bw) : 0;
-      if (best && w > 0.02) this.scrMat.uniforms.uVid.value = best.t;
-      this.scrMat.uniforms.uA.value = damp(this.scrMat.uniforms.uA.value, w * 0.95, 4, dt); }
     this.active = best && bw > 0.4 ? { branch: best.f.branch, film: best.f } : null;
     return this.active;
   }

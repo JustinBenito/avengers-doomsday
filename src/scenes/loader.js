@@ -147,6 +147,8 @@ export class LoaderScene {
     this.smokeMat.uniforms.uTime.value = t; this.smokeMat.uniforms.uMouse.value.copy(this.mouse); this.smokeMat.uniforms.uP.value = progress * (1 - e);
     this.dustMat.uniforms.uTime.value = t;
     this.lineMat.uniforms.uP.value = progress; this.lineMat.uniforms.uTime.value = t;
-    this.lineMat.uniforms.uA.value = clamp(1 - e * 3);
+    // once loaded the line has done its job: it fades so the 'scroll to enter' prompt sits clear of it
+    this.lineGone = progress >= 1 ? Math.min(1, (this.lineGone || 0) + dt * 1.5) : 0;
+    this.lineMat.uniforms.uA.value = clamp(1 - e * 3) * (1 - this.lineGone);
   }
 }
