@@ -7,6 +7,7 @@ import { makePiece, marbleTexture } from './doom.js';
 import { tex, depthCard, meta } from '../core/card.js';
 import { PaperPuppet, ringTexture, puffTexture } from '../core/paper.js';
 import RIGS from './paper-rigs.json';
+import { TitleSlam } from './titleslam.js';
 
 // A real 3D set: Earth's mightiest (image->3D meshes) slam down out of the Bifrost onto wet, rippled, displaced sand,
 // cast real shadows, Sentinels (armoured hard-surface robots) loom out of the haze and open fire, the camera pulls back,
@@ -19,9 +20,11 @@ const PATCH = 34;                            // half-size of the displaced terra
 // Earth's mightiest as paper cut-out puppets, in a loose battle formation: [id, x, z, landAt]
 const FORM = [
   // one Bifrost strike per hero, each finished before the next begins (the journey gives this stretch extra scroll)
-  ['cyclops', -0.9, 0.4, 0.0], ['steve', 1.2, 0.2, 0.0125], ['yelena', -2.7, -0.3, 0.025], ['thor', 3.1, -0.5, 0.0375],
-  ['magneto', 0.1, -1.6, 0.05], ['gambit', -1.9, -2.0, 0.0625], ['mystique', 1.9, -2.3, 0.075], ['antman', 4.0, -2.6, 0.0875],
-  ['profx', -0.5, -3.5, 0.1], ['nightcrawler', -3.9, -2.9, 0.1125],
+  // a shallow zig-zag line, not two deep ranks: each hero stands in a screen gap of its neighbours, and the small depth steps
+  // keep those gaps open while the camera swings from the close shots (b 0-0.14) to the pull-back (b 0.28)
+  ['cyclops', -1.75, -1.05, 0.0], ['steve', 0.6, -1.45, 0.0125], ['yelena', -2.35, -0.4, 0.025], ['thor', 2.8, -2.2, 0.0375],
+  ['magneto', -0.2, -1.9, 0.05], ['gambit', -3.2, -1.1, 0.0625], ['mystique', 1.4, -2.05, 0.075], ['antman', 2.0, -1.05, 0.0875],
+  ['profx', -1.15, -1.35, 0.1], ['nightcrawler', -3.9, -0.95, 0.1125],
 ];
 const FXCOL = { lightning: 0x9fd0ff, optic: 0xff2a1a, card: 0xff3cd2, magnet: 0xb04cff, psychic: 0xff7ae0, shrink: 0xff3a2a, morph: 0x4aa8ff, baton: 0xffe04a, bamf: 0x6a3cff };
 // three different Sentinel poses; palms = emitter positions in the image (u from left, v from bottom)
@@ -36,7 +39,7 @@ const SENTINELS = [
 ];
 const KEYS = [
   { b: 0.0, p: [H.x + 0.3, 1.0, H.z + 6.6], t: [H.x, 1.45, H.z - 1], fov: 38 },
-  { b: 0.14, p: [H.x + 1.6, 0.7, H.z + 5.6], t: [H.x - 0.2, 1.5, H.z - 1], fov: 38 },
+  { b: 0.14, p: [H.x + 1.6, 0.7, H.z + 6.1], t: [H.x - 0.2, 1.5, H.z - 1], fov: 38 },
   { b: 0.28, p: [H.x - 2.6, 2.6, H.z + 13], t: [H.x + 2, 7, H.z - 30], fov: 44 },
   { b: 0.42, p: [H.x + 4, 12, H.z + 38], t: [H.x - 2, 9, H.z - 40], fov: 46 },
   { b: 0.56, p: [30, 80, 230], t: [0, 10, 0], fov: 46 },
@@ -253,6 +256,7 @@ export class Battlefield {
       this.scene.add(P.root); this.heroes[i] = P;
     }));
     this.heroes = this.heroes.filter(Boolean);
+    this.slam = new TitleSlam(this.ctx, this.look, this.scene, this.camera); await this.slam.load();
     this.thor = null;
     this.buildHeroFx();
     // battlefield dressing: wrecked Sentinel heads on the horizon, rubble in the foreground
@@ -499,7 +503,7 @@ export class Battlefield {
       if (A) A.g.rotation.z = -(0.06 + Math.sin(tq * 1.0 + ph * 4) * 0.05) - att * (P.id === 'steve' || P.id === 'thor' ? -0.7 : 0.95);
       if (B) B.g.rotation.z = (0.06 + Math.sin(tq * 1.05 + ph * 3) * 0.05) + att * 0.75;
       P.yaw.rotation.y += (P.id === 'mystique' ? Math.PI * sstep(0.36, 0.46, cyc) * (1 - sstep(0.5, 0.6, cyc)) * fight : 0);
-      P.root.position.x = ud.base.x + (P.id === 'nightcrawler' && fxOn ? 1.6 : 0);
+      P.root.position.x = ud.base.x + (P.id === 'nightcrawler' && fxOn ? -1.6 : 0);
       if (P.id === 'antman') P.body.scale.multiplyScalar(1 - 0.82 * fight * sstep(0.34, 0.4, cyc) * (1 - sstep(0.56, 0.62, cyc)));
       P.set('uSelf', 0.42 + (this.boltLight.intensity > 1 ? 0.15 : 0));
 
@@ -526,7 +530,7 @@ export class Battlefield {
       if (F.spark) { F.spark.visible = on > 0.01; F.spark.position.copy(tmp); F.spark.scale.setScalar((0.4 + hash(fr + i * 5)) * 0.9); F.spark.material.opacity = on; }
       if (F.puffs) {
         const edge = (c0) => { const d = Math.abs(cyc - c0); return d < 0.06 ? 1 - d / 0.06 : 0; };
-        [[0.34, 0], [0.62, 1.6]].forEach(([c0, dx], j) => { const e = edge(c0) * fight; const pf = F.puffs[j]; pf.visible = e > 0.01; pf.position.set(ud.base.x + dx, 1.0, ud.base.z + 0.3); pf.scale.setScalar(1.6 + (1 - e) * 1.4); pf.material.opacity = e * 0.85; });
+        [[0.34, 0], [0.62, -1.6]].forEach(([c0, dx], j) => { const e = edge(c0) * fight; const pf = F.puffs[j]; pf.visible = e > 0.01; pf.position.set(ud.base.x + dx, 1.0, ud.base.z + 0.3); pf.scale.setScalar(1.6 + (1 - e) * 1.4); pf.material.opacity = e * 0.85; });
         F.glow.visible = false; F.light.intensity = 0;
       }
     });
@@ -1296,8 +1300,9 @@ export class Battlefield {
       this.figU.uRv.value = sstep(0.58, 0.8, b); this.figU.uDim.value = dim * 0.12; this.figU.uBase.value = bs;
       this.witchU.uA.value = sstep(0.74, 0.9, b);
       // as Doom rises out of the dark: his line from the Special Look, once per pass
-      if (b > 0.8 && !this.saidHell) { this.saidHell = true; this.ctx.sfx.clip('/audio/doom_hell.mp3'); }
-      if (b < 0.7) this.saidHell = false;
+      // ...and once he has finished: silence, then the title slams in (titleslam.js)
+      if (b > 0.8 && !this.saidHell) { this.saidHell = true; this.slam.arm(t, this.ctx.sfx.clip('/audio/doom_hell.mp3')); }
+      if (b < 0.7 && this.saidHell) { this.saidHell = false; this.slam.reset(); }
       this.voidMat.uniforms.uA.value = sstep(0.6, 0.85, b); this.voidMat.uniforms.uCov.value = sstep(0.77, 0.88, b); this.mistMat.uniforms.uA.value = bs;
       this.pool.material.opacity = bs * (0.32 + 0.05 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1)); }
     this.doomW.visible = rv > 0.001;
@@ -1335,5 +1340,7 @@ export class Battlefield {
       this.motifMat.uniforms.uA.value = sstep(0.62, 0.82, b) * (1 - dim * 0.35);
     }
     this.doomLight.intensity = 0;
+    this.slam.update(t, dt, mouse);
+    this.shake = Math.max(this.shake, this.slam.shake); this.flash = Math.max(this.flash, this.slam.flash);
   }
 }

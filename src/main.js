@@ -9,6 +9,7 @@ import { initEggs } from './eggs.js';
 
 const params = new URLSearchParams(location.search);
 const narrow = matchMedia('(max-width: 860px)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)'); // read live (.matches) so a mid-visit change applies
 const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 
 // phones get it in landscape only: portrait shows the Infinity Vision card asking for a tilt, and turning the phone starts it
@@ -90,6 +91,8 @@ async function boot() {
     document.body.classList.remove('locked');
     journey.start();
     if (reel) journey.reel = true;
+    tva.keysOff();
+    UI.show('auto-btn'); setAuto(!calm.matches);
     const p = parseFloat(params.get('p') || '0');
     if (p > 0) requestAnimationFrame(() => { window.scrollTo(0, p * (document.documentElement.scrollHeight - innerHeight)); journey.read(); journey.p = journey.target; });
   };
@@ -142,7 +145,17 @@ async function boot() {
   document.getElementById('sound-btn').addEventListener('click', (e) => {
     sfx.setMuted(!sfx.muted);
     e.currentTarget.querySelector('b').textContent = sfx.muted ? 'OFF' : 'ON';
+    e.currentTarget.setAttribute('aria-pressed', !sfx.muted);
   });
+  // AUTO: pause the guided ride and scroll by hand. Reduced-motion visitors start with it off.
+  const autoBtn = document.getElementById('auto-btn');
+  const setAuto = (on) => {
+    journey.setAuto(on);
+    autoBtn.querySelector('b').textContent = on ? 'ON' : 'OFF';
+    autoBtn.setAttribute('aria-pressed', on);
+  };
+  // no letter shortcut: typed words are easter eggs (eggs.js), and 'cap' / 'parker' would toggle it
+  autoBtn.addEventListener('click', () => setAuto(journey.auto === false));
 
   if (jump) {
     await loadAll;
@@ -161,6 +174,7 @@ async function boot() {
 
   // ---------- loop ----------
   const clock = new THREE.Clock();
+  let calmFlash = 0;
   function frame() {
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
@@ -187,9 +201,13 @@ async function boot() {
     }
     const jf = phase === 'journey' ? journey.flash : 0;
     const u = post.grade.uniforms;
-    u.uFlash.value = Math.max(flash.v, jf);
+    // reduced motion: full-screen flashes are a photosensitivity risk, so they're capped at 0.35 and eased in and out
+    // slowly enough that nothing can strobe; screen shake is dropped entirely
+    const fl = Math.max(flash.v, jf);
+    calmFlash = damp(calmFlash, Math.min(fl, 0.35), 2.5, dt);
+    u.uFlash.value = calm.matches ? calmFlash : fl;
     u.uFlashColor.value.copy(jf > flash.v ? journey.flashColor : flash.color);
-    u.uShake.value = (tva && phase === 'tva' ? tva.shake : 0) + (phase === 'journey' ? journey.shake : 0);
+    u.uShake.value = calm.matches ? 0 : (tva && phase === 'tva' ? tva.shake : 0) + (phase === 'journey' ? journey.shake : 0);
     post.render(dt, t);
     requestAnimationFrame(frame);
   }

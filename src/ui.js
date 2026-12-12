@@ -47,17 +47,28 @@ export function label(id, text, sub, x, y, alpha) {
   el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.opacity = alpha;
 }
 
+const RELEASE = new Date(2026, 11, 18, 0, 0, 0).getTime();
+export const isReleased = () => new URLSearchParams(location.search).has('released') || Date.now() >= RELEASE;
 export function startCountdown() {
-  const target = new Date(2026, 11, 18, 0, 0, 0).getTime();
+  const target = RELEASE;
   const pad = (n) => String(Math.max(0, n)).padStart(2, '0');
+  const forced = new URLSearchParams(location.search).has('released'); // ?released previews release day
+  // release day: the countdown has done its job, the domain's promise comes true
+  const release = () => {
+    clearInterval(iv);
+    $('finale').classList.add('released');
+    document.querySelector('#finale .fin-title').textContent = 'DOOMSDAY IS HERE';
+    document.querySelector('#finale .cd-date').textContent = 'IN THEATERS NOW';
+  };
   const tick = () => {
+    if (forced || Date.now() >= target) return release();
     let s = Math.max(0, Math.floor((target - Date.now()) / 1000));
     const d = Math.floor(s / 86400); s -= d * 86400;
     const h = Math.floor(s / 3600); s -= h * 3600;
     const m = Math.floor(s / 60); s -= m * 60;
     $('cd-d').textContent = pad(d); $('cd-h').textContent = pad(h); $('cd-m').textContent = pad(m); $('cd-s').textContent = pad(s);
   };
-  tick(); setInterval(tick, 1000);
+  const iv = setInterval(tick, 1000); tick();
 }
 
 let gateWasLocked = null;

@@ -48,6 +48,26 @@ void main(){
   gl_FragColor = vec4(col, a);
 }`;
 
+// the slab itself: the logo as L stacked slices, the front one relit from the height map. Also used for the finale's
+// title (titleslam.js), so the title lands with the same burn-in it entered with.
+export function logoSlab(map, hmap, W = 8.2, L = 26) {
+  const H = W * map.image.height / map.image.width, geo = new THREE.PlaneGeometry(W, H), group = new THREE.Group(), mats = [];
+  for (let i = L; i >= 0; i--) {
+    const m = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: map }, uH: { value: hmap }, uTexel: { value: new THREE.Vector2(1.5 / map.image.width, 1.5 / map.image.height) },
+        uLight: { value: new THREE.Vector2() }, uLayer: { value: i }, uLayers: { value: L }, uDepth: { value: 0.32 },
+        uP: { value: 0 }, uTime: { value: 0 }, uFront: { value: i === 0 ? 1 : 0 }, uExit: { value: 0 },
+      },
+      vertexShader: LOGO_VS, fragmentShader: LOGO_FS, transparent: true, depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.renderOrder = L - i;
+    group.add(mesh); mats.push(m);
+  }
+  return { group, mats, W, H };
+}
+
 export class LoaderScene {
   constructor(renderer) {
     this.renderer = renderer;
@@ -107,25 +127,9 @@ export class LoaderScene {
 
   async init() {
     const [map, hmap] = await Promise.all([texAsync('/art/web/logo.webp'), texAsync('/art/web/logo_h.png', { srgb: false })]);
-    const W = 8.2, H = W * map.image.height / map.image.width;
-    const geo = new THREE.PlaneGeometry(W, H);
-    this.group = new THREE.Group();
+    const slab = logoSlab(map, hmap);
+    this.group = slab.group; this.layers = slab.mats;
     this.group.position.y = 0.25;
-    this.layers = [];
-    const L = 26;
-    for (let i = L; i >= 0; i--) {
-      const m = new THREE.ShaderMaterial({
-        uniforms: {
-          uMap: { value: map }, uH: { value: hmap }, uTexel: { value: new THREE.Vector2(1.5 / map.image.width, 1.5 / map.image.height) },
-          uLight: { value: new THREE.Vector2() }, uLayer: { value: i }, uLayers: { value: L }, uDepth: { value: 0.32 },
-          uP: { value: 0 }, uTime: { value: 0 }, uFront: { value: i === 0 ? 1 : 0 }, uExit: { value: 0 },
-        },
-        vertexShader: LOGO_VS, fragmentShader: LOGO_FS, transparent: true, depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.renderOrder = L - i;
-      this.group.add(mesh); this.layers.push(m);
-    }
     this.scene.add(this.group);
   }
 

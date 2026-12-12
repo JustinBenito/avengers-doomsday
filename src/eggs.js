@@ -1,8 +1,8 @@
 // Little things for the curious: lines that only turn up if you go looking.
 const css = `
-#egg { position: fixed; left: 50%; bottom: 13vh; transform: translateX(-50%); z-index: 60; pointer-events: none;
+#egg { position: fixed; left: 50%; bottom: 22vh; transform: translateX(-50%); z-index: 60; pointer-events: none; width: max-content; max-width: 90vw; text-align: center;
   font: 400 clamp(11px, 1.05vw, 15px)/1.4 'Share Tech Mono', monospace; letter-spacing: .38em; text-transform: uppercase;
-  color: rgba(150, 255, 190, .82); text-shadow: 0 0 18px rgba(80, 255, 150, .45); white-space: nowrap;
+  color: rgba(150, 255, 190, .82); text-shadow: 0 0 18px rgba(80, 255, 150, .45); text-wrap: balance;
   opacity: 0; transition: opacity 1.2s ease, letter-spacing 2.4s ease; }
 #egg.on { opacity: 1; letter-spacing: .5em; }
 #egg small { display: block; margin-top: .6em; font-size: .7em; letter-spacing: .3em; color: rgba(150, 255, 190, .4); }`;
@@ -26,6 +26,14 @@ const WORDS = {
   wanda: ['What is grief, if not love persevering?', 'Vision'],
   tva: ['For all time. Always.', 'TVA'],
   cap: ['I can do this all day.', 'Steve Rogers'],
+  ironman: ['I am Iron Man.', 'Tony Stark'],
+  thanos: ['I am inevitable.', 'Thanos'],
+  wakanda: ['Wakanda forever!', 'T\'Challa'],
+  shuri: ['What are those?!', 'Shuri'],
+  groot: ['I am Groot.', 'Groot'],
+  dormammu: ['Dormammu, I\'ve come to bargain.', 'Doctor Strange'],
+  parker: ['Mr. Stark, I don\'t feel so good.', 'Peter Parker'],
+  fury: ['I\'m here to talk to you about the Avengers Initiative.', 'Nick Fury'],
 };
 
 export function initEggs() {
