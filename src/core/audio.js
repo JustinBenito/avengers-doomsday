@@ -112,6 +112,37 @@ export class Sfx {
   thunder() { if (!this.ctx) return; const t = this.now, o = this.out(0.8); this.noise(t, 0.25, 0.6, o, { type: 'highpass', f0: 1200, f1: 400 }); this.noise(t + 0.1, 3.5, 0.6, o, { f0: 400, f1: 40, attack: 0.3 }); }
   glitch() { if (!this.ctx) return; const t = this.now, o = this.out(0); for (let i = 0; i < 6; i++) this.osc('square', 100 + Math.random() * 1600, t + i * 0.025, 0.03, 0.04, o, { attack: 0.002, release: 0.01 }); }
 
+  // ---- the title slam / first-day-first-show cheer ----
+  // the trailer "braam": detuned low brass made of saws through an opening filter and a little grit
+  braam(gain = 0.85) {
+    if (!this.ctx) return; const ctx = this.ctx, t = this.now, o = this.out(0.7);
+    const f = ctx.createBiquadFilter(), sh = ctx.createWaveShaper(), g = ctx.createGain();
+    const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 2.2); } sh.curve = curve;
+    f.type = 'lowpass'; f.Q.value = 2; f.frequency.setValueAtTime(160, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.18); f.frequency.exponentialRampToValueAtTime(260, t + 3.5);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.04); g.gain.setValueAtTime(gain, t + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.6);
+    sh.connect(f).connect(g).connect(o);
+    [[55, 0], [55, 9], [82.4, -6], [110, 4], [110, -11], [27.5, 0]].forEach(([fr, dt], i) => { const x = ctx.createOscillator(); x.type = i === 5 ? 'sine' : 'sawtooth';
+      x.frequency.value = fr; x.detune.value = dt; const xg = ctx.createGain(); xg.gain.value = i === 5 ? 0.5 : 0.22; x.connect(xg).connect(sh); x.start(t); x.stop(t + 4.8); });
+  }
+  // a packed theatre at the hero's entry: crowd roar, finger whistles, claps
+  crowd(dur = 5, gain = 0.32) {
+    if (!this.ctx) return; const ctx = this.ctx, t = this.now, o = this.out(0.6);
+    const env = ctx.createGain(); env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(gain, t + 0.5); env.gain.setValueAtTime(gain, t + dur * 0.45); env.gain.exponentialRampToValueAtTime(0.0001, t + dur); env.connect(o);
+    for (let i = 0; i < 7; i++) {   // a roar is many voices: band-passed noise layers, each swelling on its own
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = this.noiseBuf; s.loop = true; s.loopStart = Math.random(); f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.value = 350 + i * 320;
+      g.gain.setValueAtTime(0.3, t); for (let k = 0.15; k < dur; k += 0.15) g.gain.linearRampToValueAtTime(0.15 + Math.random() * 0.4, t + k);
+      s.connect(f).connect(g).connect(env); s.start(t, Math.random()); s.stop(t + dur + 0.1);
+    }
+    for (let i = 0; i < 5; i++) {   // finger whistles: up, hold, down
+      const w = t + 0.2 + Math.random() * dur * 0.55, x = ctx.createOscillator(), g = ctx.createGain(), base = 1900 + Math.random() * 700;
+      x.type = 'sine'; x.frequency.setValueAtTime(base, w); x.frequency.exponentialRampToValueAtTime(base * 1.45, w + 0.18); x.frequency.setValueAtTime(base * 1.45, w + 0.5); x.frequency.exponentialRampToValueAtTime(base * 0.8, w + 0.85);
+      g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime(gain * 0.16, w + 0.05); g.gain.setValueAtTime(gain * 0.16, w + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, w + 0.9);
+      x.connect(g).connect(o); x.start(w); x.stop(w + 1);
+    }
+    for (let i = 0; i < 70; i++) this.noise(t + Math.random() * dur * 0.7, 0.035, gain * 0.35 * Math.random(), o, { type: 'highpass', f0: 1500 + Math.random() * 2500, f1: 1200 });
+  }
+
   // a recorded line (Miss Minutes' ElevenLabs voice); resolves when it finishes
   clip(url) {
     return new Promise((resolve) => {

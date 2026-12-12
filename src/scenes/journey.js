@@ -4,6 +4,7 @@ import { Bifrost } from './bifrost.js';
 import { Battlefield } from './battlefield.js';
 import { clamp, damp, gauss, remap, sstep, tween, easeOut } from '../core/util.js';
 import * as UI from '../ui.js';
+import { logoSlam, unslam, confetti } from '../finale-fx.js';
 
 // Scroll map
 const B_END = 0.46; // branches
@@ -42,7 +43,7 @@ export class Journey {
   // scroll forward again and it carries on from there.
   autoRide(dt) {
     const max = document.documentElement.scrollHeight - innerHeight;
-    if (max <= 0) return;
+    if (max <= 0 || (this.auto === false && !this.reel)) return; // AUTO off: the user scrolls by hand (reel always rides)
     if (this.reel && !this.riding && this.target < 0.999) { this.riding = true; this.rideAt = this.target; }
     if (this.riding && !this.reel && this.target < this.rideAt - 0.003) { this.riding = false; this.rideFrom = this.target; return; }
     if (!this.riding) {
@@ -57,6 +58,11 @@ export class Journey {
     this.rideAt = Math.min(1, at + dt * rate);
     if (this.rideAt >= 1) { this.riding = false; this.rideFrom = 1; }
     scrollTo(0, this.rideAt * max); this.target = this.rideAt;
+  }
+  // AUTO button / "p": switching on carries on from where the page is now, without waiting for another scroll
+  setAuto(on) {
+    this.auto = on;
+    this.riding = on && this.target < 0.999; this.rideAt = this.rideFrom = this.target;
   }
 
   update(t, dt, mouse) {
@@ -88,8 +94,17 @@ export class Journey {
       res = this.field;
       this.section('field');
     }
-    UI.show('finale', p > FINALE);
-    const cred = p > 0.982; UI.show('credit', cred); document.body.classList.toggle('credits', cred);
+    // the finale waits for the title slam (battlefield -> titleslam.js): the title lands out of the silence after Doom's
+    // line, then the theatre cheers and paper rains. Without it the finale simply fades in as before.
+    const slam = this.field.slam, gate = !slam || slam.reveal;
+    if (slam) {
+      if (slam.reveal && !this.revealed && p > FINALE) logoSlam();
+      if (slam.done && !this.cheered && p > FINALE) { this.cheered = true; setTimeout(() => { sfx.crowd(); confetti(UI.isReleased() ? 360 : 200); }, 350); }
+      if (!slam.reveal && this.revealed) { unslam(); this.cheered = false; }
+      this.revealed = slam.reveal;
+    }
+    UI.show('finale', p > FINALE && gate);
+    const cred = p > 0.982 && gate; UI.show('credit', cred); document.body.classList.toggle('credits', cred);
     // flashes at the seams
     this.flash = Math.max(p >= F_END ? this.field.flash : 0, gauss(p, B_END, 0.006) * 1.1, sstep(F_END - 0.02, F_END, p) * (p < F_END ? 1 : 0), p >= F_END ? 1 - sstep(F_END, F_END + 0.025, p) : 0);
     this.flashColor.setRGB(p < B_END + 0.01 ? 0.7 : 1, 1, p < B_END + 0.01 ? 0.8 : 1);

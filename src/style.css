@@ -82,7 +82,7 @@ body.locked #scroll-space { height: 100vh; }
 @media (max-width: 760px) {
   #finale { background: linear-gradient(transparent 45%, rgba(0,0,0,.7) 62%, rgba(0,0,0,.9) 85%); }
   .fin-stack { flex-direction: column; justify-content: flex-end; gap: 2.4vh; padding: 0 6vw 12vh; }
-  .fin-l, .fin-r { width: 86vw; } .fin-logo { width: 58vw; } .fin-l::before, .fin-r::before { display: none; }
+  .fin-l, .fin-r { width: 86vw; } .fin-logo-w { width: 58vw; } .fin-l::before, .fin-r::before { display: none; }
   .fin-title::before, .fin-title::after { display: none; } .cd-cell b { font-size: 8vw; } .cd-cell { min-width: 15vw; } }
 .fin-iv img { max-width: 100%; width: min(15vw, 200px); filter: drop-shadow(0 0 12px rgba(120,170,255,.25)); }
 #credit { position: fixed; left: 0; right: 0; bottom: 3vh; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: opacity 1s, visibility 1s, transform 1s; }
@@ -161,3 +161,63 @@ html.modal { overflow: hidden; }
 /* reel capture mode (Shift+R) */
 html.reel, html.reel * { cursor: none !important; }
 html.reel #sound-btn, html.reel #scroll-hint, html.reel #tooltip, html.reel #egg { display: none !important; }
+/* --- finale: after release --- */
+#finale.released .cd > * { display: none; }
+#finale.released .cd::after { content: 'NOW SHOWING'; font: clamp(26px, 3vw, 54px)/1 'Anton', sans-serif; letter-spacing: .12em; white-space: nowrap; background: linear-gradient(180deg, #ffffff 0%, #cfe0d6 38%, #6f8c7e 52%, #e8f3ec 70%, #9fb8aa 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px rgba(109,255,156,.3)); }
+
+/* --- road to doomsday --- */
+/* typeset cards: each title carries its own accent (--a, set in road.js) */
+.rtd-card { --a: #6dff9c; }
+.rtd-card::before { background: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--a) 16%, transparent), transparent 68%); }
+.rtd-card::after { content: ''; position: absolute; left: 20px; right: 20px; top: 0; height: 2px; background: var(--a); opacity: .55; transition: opacity .5s; }
+.rtd-card.on { border-color: color-mix(in srgb, var(--a) 60%, transparent); box-shadow: 0 0 50px color-mix(in srgb, var(--a) 22%, transparent), 0 20px 60px rgba(0,0,0,.7); }
+.rtd-card.on::after { opacity: 1; }
+.rtd-n { position: relative; font: clamp(44px, 4.4vw, 64px)/.9 'Anton', sans-serif; letter-spacing: .02em; color: transparent; -webkit-text-stroke: 1px color-mix(in srgb, var(--a) 75%, transparent); }
+.rtd-type small { color: var(--a); }
+.rtd-meta { position: relative; }
+.rtd-meta span:first-child { color: #fff; }
+.rtd-meta i { background: linear-gradient(90deg, color-mix(in srgb, var(--a) 60%, transparent), transparent); }
+.rtd-track:focus { outline: none; }
+.rtd-track:focus-visible .rtd-card.on { outline: 1px solid var(--a); outline-offset: 6px; }
+
+/* --- accessibility --- */
+.sr-only, #tva-keys button:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* the TVA's keyboard buttons stay hidden until focused, then show in the HUD style so sighted keyboard users see what Enter does */
+#tva-keys button { position: fixed; top: 92px; left: 26px; z-index: 8; background: rgba(20,6,2,.85); border: 1px solid rgba(255,138,43,.5); color: #ffd7b0; font: 12px/1 'Share Tech Mono', monospace; letter-spacing: .2em; padding: 9px 12px; text-transform: uppercase; }
+/* AUTO sits left of SOUND and matches it */
+#auto-btn { position: fixed; top: 22px; right: 140px; z-index: 8; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.2); color: #cfe; font: 11px/1 'Share Tech Mono', monospace; letter-spacing: .3em; padding: 9px 12px; cursor: pointer; transition: opacity .6s; }
+#auto-btn b { color: var(--green); font-weight: 400; }
+html.reel #auto-btn { display: none !important; }
+/* !important: #cred-btn uses `all: unset`, which would otherwise wipe the outline */
+button:focus-visible, a:focus-visible { outline: 2px solid var(--green) !important; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  /* the HUD's loops (drip, hazard stripes, the blinking alarm banner, fog drift, phone tilt) run once in an instant and stop */
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+  #caption { transition: opacity .4s; } #caption.hidden { transform: none; }
+}
+/* show instantly (fade still runs) so focus can move in on open; hiding keeps the .7s visibility fade */
+#rtd:not(.hidden), #creds:not(.hidden) { transition: opacity .7s; }
+/* landscape phones: size cards by height so they keep a card shape and the nav stays on screen */
+@media (max-height: 520px) {
+  #rtd { gap: 2vh; }
+  .rtd-head h2 { margin-top: 6px; font-size: 30px; }
+  .rtd-track { padding: 2vh calc(50vw - 85px); }
+  .rtd-card { flex: 0 0 170px; height: 56vh; aspect-ratio: auto; padding: 14px; }
+  .rtd-card::after { left: 14px; right: 14px; }
+  .rtd-n { font-size: 34px; }
+  .rtd-type { gap: 6px; } .rtd-type small { font-size: 10px; } .rtd-type b { font-size: 19px; }
+  .rtd-meta { font-size: 9px; letter-spacing: .25em; }
+  .rtd-nav button { width: 36px; height: 36px; }
+}
+
+/* --- title slam + first day first show --- */
+.fin-logo-w { position: relative; display: block; width: 100%; } .fin-logo-w .fin-logo { display: block; }
+.fin-logo-w::before { content: ''; position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; border: 2px solid rgba(190,255,215,.7); box-shadow: 0 0 40px rgba(109,255,156,.5); opacity: 0; pointer-events: none; }
+/* out of the silence the title burns in as the opening's metal slab (titleslam.js) on this spot; the image only holds
+   the layout meanwhile. A dust ring rolls out from the hit. */
+#finale.slam { transition: none; }
+#finale.slam .fin-logo { transition: none; opacity: 0 !important; }
+#finale.slam .fin-l::before { display: none; }   /* HTML sits over the canvas: this backing would dim the slab */
+#finale.slam .fin-logo-w::before { animation: dust-ring 1.3s cubic-bezier(.1,.7,.3,1) both; }
+@keyframes dust-ring { 0% { opacity: .9; width: 20%; } 100% { opacity: 0; width: 230%; border-width: .5px; } }
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 7; pointer-events: none; }

@@ -365,10 +365,13 @@ export class TVAScene {
     const name = { mm: 'MISS MINUTES', loki: 'LOKI · LINE 01', thor: 'THOR · LINE 02' }[who];
     this.speaking = who;
     if (who === 'mm') this.mm.talking = true;
+    const dlg = document.getElementById('dialog');
+    dlg.setAttribute('aria-busy', 'true'); // #dialog is a live region: read the line once it's typed, not letter by letter
     const typed = UI.dialog(name, text, cls);
     const rec = who === 'mm' && MM_CLIPS[text];
     const spoken = rec ? this.sfx.clip(`/audio/mm/${MM_CLIPS[text]}.mp3`) : this.sfx.speak(text, VOICES[who]);
     await typed;
+    dlg.setAttribute('aria-busy', 'false');
     this.mm.talking = who === 'mm' && this.speaking === 'mm';
     // a recorded line plays to its end (the next line would otherwise cut it off); synthesized speech gets a time cap
     await Promise.race([spoken, wait(rec ? 15000 : 1800 + text.length * 25)]);
@@ -377,8 +380,31 @@ export class TVAScene {
     this.speaking = null;
   }
 
+  // keyboard / screen-reader access to what the mouse can click: focusing a button lights the same thing a hover does,
+  // and Enter/Space fires a click that bubbles to the window listener, so onClick (and its guards) does the rest
+  keysOn() {
+    const wall = this.screens.filter((s) => !s.isDesk && !s.isBig && Math.abs(s.g.position.x) < 4); // ones in frame
+    const items = [
+      ['Next feed on desk monitor 1', () => ({ type: 'screen', entry: this.monitors[0] })],
+      ['Next feed on desk monitor 2', () => ({ type: 'screen', entry: this.monitors[1] })],
+      ['Next feed on a wall screen', () => ({ type: 'screen', entry: wall[(Math.random() * wall.length) | 0] })],
+      ['Talk to Miss Minutes', () => ({ type: 'mm' })],
+    ];
+    const box = (this.keys = document.createElement('div'));
+    box.id = 'tva-keys'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'TVA controls');
+    for (const [txt, pick] of items) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = txt;
+      b.onfocus = () => (this.focusHit = this.hover = this.alarm ? null : pick());
+      b.onblur = () => { this.focusHit = null; this.hover = this.mouseHit; };
+      box.append(b);
+    }
+    document.body.append(box);
+  }
+  keysOff() { if (this.keys) this.keys.remove(); this.keys = this.focusHit = null; }
+
   async start(alarmNow = false) {
     this.startT = performance.now();
+    this.keysOn();
     UI.show('dialog');
     if (alarmNow) { this.triggerAlarm(); return; }
     this.state = 'intro';
@@ -483,7 +509,8 @@ export class TVAScene {
       const hit = this.raycaster.intersectObjects(this.hits, false)[0];
       hov = hit ? hit.object.userData.hit : null;
     }
-    this.hover = hov;
+    this.mouseHit = hov;
+    this.hover = (!this.alarm && this.focusHit) || hov; // a focused keyboard button wins over the mouse
     document.body.style.cursor = hov ? 'pointer' : '';
     if (hov && this.pointer) {
       const txt = hov.type === 'mm' ? 'MISS MINUTES' : hov.entry && hov.entry.isDesk ? 'INCURSION MONITOR · CLICK' : 'TIMELINE MONITOR · CLICK';
@@ -491,7 +518,7 @@ export class TVAScene {
     } else UI.tooltip(null);
 
     for (const sc of this.screens) {
-      const target = hov && hov.entry === sc ? 1 : 0;
+      const target = this.hover && this.hover.entry === sc ? 1 : 0;
       sc.hover = damp(sc.hover, target, 10, dt);
       sc.mat.uniforms.uHover.value = sc.hover; sc.mat.uniforms.uTime.value = t;
       if (sc.isDesk) { sc.led.material.color.setRGB(4 * ((t * 2 + sc.deskIndex | 0) % 2), 0.4, 0.2); sc.glowL.intensity = 0.4 + sc.hover * 0.8; }

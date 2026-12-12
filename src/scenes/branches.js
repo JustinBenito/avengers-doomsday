@@ -22,6 +22,9 @@ const BRANCHES = [
   { zc: -230, ang: 0.6, side: 1 },
 ];
 const WIN = 17; // half length of each film window along z
+// start fetching a film this far (in z) before it: ~80 z before it shows, ~15 s on the auto-ride (~9 s in reel mode).
+// ponytail: a max-speed flick (~60 z/s) leaves ~1.4 s, so a slow link may show the fibres bare for a moment
+const LOOK = 120;
 const filmZ = (f) => { const sib = FILMS.filter((g) => g.branch === f.branch); return BRANCHES[f.branch].zc + (sib.length < 2 ? 0 : sib.indexOf(f) === 0 ? 19 : -19); };
 
 function center(i, z, out = new THREE.Vector3()) {
@@ -146,7 +149,8 @@ export class Branches {
 
     this.videos = FILMS.map((f) => {
       const v = document.createElement('video');
-      Object.assign(v, { src: `/films/${f.id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' });
+      // no src yet: update() fetches each film only as the camera nears it, so nothing downloads behind the loader
+      Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'none' });
       v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
       const t = new THREE.VideoTexture(v); t.colorSpace = THREE.SRGBColorSpace;
       return { f, v, t, z: filmZ(f) };
@@ -365,15 +369,17 @@ export class Branches {
 
     let best = null, bw = 0;
     for (const v of this.videos) {
+      // checked every frame against the current z, so a debug jump mid-journey still loads the film it lands on
+      if (!v.v.src && z - v.z < LOOK) Object.assign(v.v, { preload: 'auto', src: `/films/${v.f.id}.mp4` });
       const w = gauss(z - 9, v.z, WIN * 0.75);
       const want = w > 0.08;
-      if (want && v.v.paused) v.v.play().catch(() => {});
+      if (want && v.v.paused && v.v.src) v.v.play().catch(() => {});
       if (!want && !v.v.paused) v.v.pause();
       if (w > bw) { bw = w; best = v; }
     }
     this.hl.forEach((mats, i) => {
       const w = gauss(z, BRANCHES[i].zc, 40);
-      const vs = this.videos.filter((v) => v.f.branch === i).map((v) => sstep(0.12, 0.55, gauss(z - 9, v.z, WIN * 0.75)));
+      const vs = this.videos.filter((v) => v.f.branch === i).map((v) => sstep(0.12, 0.55, gauss(z - 9, v.z, WIN * 0.75)) * (v.v.readyState >= 2));   // no frame yet: weight 0, not a black patch
       for (const m of mats) {
         const u = m.uniforms;
         u.uHL.value = damp(u.uHL.value, w, 3, dt);

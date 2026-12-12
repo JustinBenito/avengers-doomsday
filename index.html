@@ -11,7 +11,8 @@
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
-  <canvas id="gl"></canvas>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <p class="sr-only">An unofficial, scroll-driven 3D fan experience for Avengers: Doomsday. Miss Minutes greets you in the TVA, then scrolling carries you through the multiverse branches and the Bifrost to the last stand against Doctor Doom, ending on a countdown to the film.</p>
 
   <!-- Loading UI -->
   <div id="loader-ui" class="hidden">
@@ -20,7 +21,7 @@
   </div>
 
   <!-- TVA HUD -->
-  <div id="dialog" class="hidden">
+  <div id="dialog" class="hidden" aria-live="polite" aria-atomic="true">
     <div class="dlg-speaker" id="dlg-speaker">MISS MINUTES</div>
     <div class="dlg-text" id="dlg-text"></div>
   </div>
@@ -33,14 +34,14 @@
   <div id="lockdown" class="hidden">LOCKDOWN PROTOCOL ENGAGED</div>
 
   <!-- Journey HUD -->
-  <div id="caption" class="hidden"><div class="cap-k" id="cap-k"></div><div class="cap-t" id="cap-t"></div></div>
+  <div id="caption" class="hidden" aria-live="polite" aria-atomic="true"><div class="cap-k" id="cap-k"></div><div class="cap-t" id="cap-t"></div></div>
   <div id="scroll-hint" class="hidden"><span>SCROLL</span><i></i></div>
   <div id="labels"></div>
 
   <section id="finale" class="hidden">
     <div class="fin-stack">
       <div class="fin-l">
-        <img class="fin-logo" src="/art/web/logo.webp" alt="Avengers: Doomsday" />
+        <span class="fin-logo-w"><img class="fin-logo" src="/art/web/logo.webp" alt="Avengers: Doomsday" /></span>
         <div class="cd-date">IN THEATERS · DECEMBER 18</div>
       </div>
       <div class="fin-r">
@@ -62,12 +63,12 @@
   </footer>
 
   <!-- Road to Doomsday: the official watch list -->
-  <section id="rtd" class="hidden" aria-label="Road to Doomsday">
+  <section id="rtd" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rtd-title">
     <div class="rtd-head">
       <small>THE OFFICIAL WATCH LIST</small>
-      <h2>ROAD TO DOOMSDAY</h2>
+      <h2 id="rtd-title">ROAD TO DOOMSDAY</h2>
     </div>
-    <div class="rtd-track" id="rtd-track"></div>
+    <div class="rtd-track" id="rtd-track" tabindex="0" aria-label="Watch list, use arrow keys to browse"></div>
     <div class="rtd-nav">
       <button id="rtd-prev" type="button" aria-label="Previous">‹</button>
       <span id="rtd-count">01 / 15</span>
@@ -77,9 +78,9 @@
   </section>
 
   <!-- Credits -->
-  <section id="creds" class="hidden" aria-label="Credits">
+  <section id="creds" class="hidden" role="dialog" aria-modal="true" aria-labelledby="creds-title">
     <div class="creds-in">
-      <h3>CREDITS &amp; OWNERSHIP</h3>
+      <h3 id="creds-title">CREDITS &amp; OWNERSHIP</h3>
       <p>An unofficial, non-commercial fan tribute by LGS · Limegreen Studio. Not affiliated with, endorsed or sponsored by Marvel Studios, The Walt Disney Company or 20th Century Studios.</p>
       <ul>
         <li><b>Avengers: Doomsday</b>, its title treatment, characters, names and likenesses © Marvel Studios / Disney.</li>
@@ -96,7 +97,8 @@
     </div>
   </section>
 
-  <button id="sound-btn" class="hidden" aria-label="Toggle sound">SOUND <b>ON</b></button>
+  <button id="sound-btn" class="hidden" aria-label="Sound" aria-pressed="true">SOUND <b>ON</b></button>
+  <button id="auto-btn" class="hidden" aria-label="Auto scroll" aria-pressed="true">AUTO <b>ON</b></button>
   <div id="scroll-space"></div>
 
   <!-- Mobile gate -->
