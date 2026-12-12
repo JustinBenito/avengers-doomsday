@@ -2,6 +2,13 @@
   "name": "avengers-doomsday-lgs",
   "private": true,
   "version": "1.0.0",
+  "license": "GPL-3.0-or-later",
+  "description": "Unofficial fan-made scroll experience for Avengers: Doomsday, rendered in real time with three.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JustinBenito/avengers-doomsday"
+  },
+  "homepage": "https://www.doomsdayis.here",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
