@@ -6,6 +6,7 @@ import { LoaderScene } from './scenes/loader.js';
 import * as UI from './ui.js';
 import { initRoad } from './road.js';
 import { initEggs } from './eggs.js';
+import { initSecrets, tickSecrets } from './secrets.js';
 
 const params = new URLSearchParams(location.search);
 const narrow = matchMedia('(max-width: 860px)').matches;
@@ -57,6 +58,7 @@ async function boot() {
   let real = 0;
   const ctx = { renderer, sfx, post, flash, mouse, params };
   let tva, journey;
+  initSecrets(ctx);
   window.__dbg = { loader, post, ctx, get tva() { return tva; }, get journey() { return journey; } };
   const loadAll = (async () => {
     const steps = [
@@ -185,6 +187,7 @@ async function boot() {
       post.setScene(r.scene, r.camera);
       post.setLook(r.look);
     }
+    tickSecrets(phase, phase === 'journey' ? journey.p : 0, t, dt, ready);
     const jf = phase === 'journey' ? journey.flash : 0;
     const u = post.grade.uniforms;
     u.uFlash.value = Math.max(flash.v, jf);
