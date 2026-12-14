@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Branch pruned · TVA</title>
+<link rel="icon" href="/favicon-alarm.svg" type="image/svg+xml" />
+<meta name="robots" content="noindex" />
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Anton&family=Share+Tech+Mono&display=swap');
+  html, body { margin: 0; height: 100%; background: #070402; color: #ffb36b; font-family: 'Share Tech Mono', monospace; overflow: hidden; }
+  body { display: grid; place-items: center; text-align: center;
+    background: radial-gradient(ellipse at 50% 60%, rgba(255,120,30,.16), transparent 60%), repeating-linear-gradient(0deg, rgba(255,140,60,.04) 0 2px, transparent 2px 4px), #070402; }
+  .tag { letter-spacing: .5em; font-size: 12px; opacity: .65; }
+  h1 { font: 400 clamp(56px, 11vw, 150px)/.9 Anton, Impact, sans-serif; margin: .25em 0; color: #ffd9a8; letter-spacing: .02em;
+    text-shadow: 0 0 40px rgba(255,120,30,.45); animation: flick 4s infinite; }
+  p { max-width: 34em; margin: .6em auto; line-height: 1.7; letter-spacing: .08em; color: #ffc690; opacity: .85; }
+  .stamp { display: inline-block; margin: 1.6em 0; padding: .5em 1.2em; border: 2px solid #ff6a2c; color: #ff6a2c; letter-spacing: .4em; transform: rotate(-4deg); font-size: 14px; }
+  a { color: #7dffa8; text-decoration: none; letter-spacing: .3em; border-bottom: 1px solid rgba(125,255,168,.4); padding-bottom: 3px; }
+  a:hover { color: #fff; }
+  .case { position: fixed; bottom: 18px; left: 0; right: 0; font-size: 11px; letter-spacing: .3em; opacity: .4; }
+  @keyframes flick { 0%, 92%, 100% { opacity: 1 } 93% { opacity: .4 } 94% { opacity: 1 } 96% { opacity: .6 } }
+</style>
+</head>
+<body>
+<main>
+  <div class="tag">TIME VARIANCE AUTHORITY // ERROR 404</div>
+  <h1>THIS BRANCH<br/>HAS BEEN PRUNED</h1>
+  <p>The page you were looking for strayed from the Sacred Timeline. It has been reset, sugar. No need to fuss.</p>
+  <div class="stamp">NEXUS EVENT CONTAINED</div>
+  <p><a href="/">RETURN TO THE SACRED TIMELINE →</a></p>
+</main>
+<div class="case" id="case">CASE FILE L-404</div>
+<script>
+  // every pruned branch gets its own case number
+  document.getElementById('case').textContent = 'CASE FILE L-' + (1000 + Math.floor(Math.random() * 8999)) + ' · ' + location.pathname.replace(/[<>]/g, '') + ' · FOR ALL TIME. ALWAYS.';
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# TVA crawler protocol
+# Crawlers are welcome. Variants are tolerated. Nexus events are not.
+User-agent: *
+Allow: /
+
+# Disallow: /latveria   # Doom grants no audience to bots. (He let you in anyway.)

@@ -1,0 +1,14 @@
+/* TEAM */
+Design & build: LGS (Limegreen Studio)
+Voice of Miss Minutes: designed in ElevenLabs
+Site: https://www.doomsdayis.here
+
+/* THANKS */
+Stan Lee, Jack Kirby, the Russo brothers, and every fan who stayed for the post-credits.
+
+/* SITE */
+Built with: three.js, Vite, a lot of GLSL, and no pre-rendered scenes.
+Licence: GPL-3.0-or-later (code only, see the repo)
+
+/* TVA NOTE */
+If you are reading this, you are a variant. That's fine. We all are.
